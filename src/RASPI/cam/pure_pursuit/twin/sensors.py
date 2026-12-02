@@ -217,12 +217,14 @@ class Encoder:
         self._frac = 0.0
         self._slip_bias = 1.0 + float(rng.normal(0.0, params.slip_bias_sigma))
 
-    def update(self, ds_true: float, wheel_deg: float, accel: float, steering_max_deg: float) -> None:
+    def update(self, ds_true: float, wheel_deg: float, accel: float, steering_max_deg: float,
+               wheel_speed_mm_s: float = 0.0) -> None:
         p = self.params
         slip = self._slip_bias
-        slip += min(p.slip_c_acc_cap, p.slip_c_acc * abs(accel))
+        slip += math.copysign(min(p.slip_c_acc_cap, abs(p.slip_c_acc * accel)), p.slip_c_acc)
         if steering_max_deg > 1e-6:
             slip += p.slip_c_scrub * (abs(wheel_deg) / steering_max_deg) ** 2
+        slip += p.slip_c_speed * abs(wheel_speed_mm_s)
         slip = max(0.0, slip)
         # Acumulador fraccional: redondear cada sub-paso de 1 ms sesgaba la cuenta.
         self._frac += ds_true * p.counts_per_mm * slip

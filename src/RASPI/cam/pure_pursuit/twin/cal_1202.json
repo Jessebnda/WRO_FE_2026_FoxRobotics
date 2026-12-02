@@ -1,0 +1,96 @@
+{
+  "steering.servo_center_deg": 84.94408393645419,
+  "steering.servo_max_deg": 173.0,
+  "steering.slew_deg_per_s": 1424.7522548249824,
+  "steering.lag_tau_s": 0.08076349844394437,
+  "steering.backlash_deg": 3.046258320089842,
+  "steering.wheel_max_right_deg": 62.0,
+  "steering.wheel_max_left_deg": 62.0,
+  "steering.table_right": [
+    [
+      0,
+      0
+    ],
+    [
+      15,
+      9.818066073621338
+    ],
+    [
+      35,
+      20.863390406445344
+    ],
+    [
+      60,
+      34.363231257674684
+    ],
+    [
+      90,
+      53.99936340491736
+    ]
+  ],
+  "steering.table_left": [
+    [
+      0,
+      0
+    ],
+    [
+      15,
+      8.97988755873168
+    ],
+    [
+      35,
+      19.08226106230482
+    ],
+    [
+      60,
+      31.42960645556088
+    ],
+    [
+      90,
+      49.38938157302424
+    ]
+  ],
+  "motor.a_lat_right_mm_s2": 2172.198787408417,
+  "motor.a_lat_left_mm_s2": 2454.724311680603,
+  "motor.slow_forward_radii_mm": [
+    258.0266573755363,
+    258.0266573755363
+  ],
+  "motor.reverse_radii_mm": [
+    135.86508961615428,
+    278.6572029766618
+  ],
+  "motor.forward_curve": [
+    [
+      85,
+      286.57953945092953
+    ],
+    [
+      120,
+      429.5200167839194
+    ],
+    [
+      160,
+      808.1811306562884
+    ],
+    [
+      200,
+      1057.4737148383674
+    ],
+    [
+      255,
+      1337.801889540386
+    ]
+  ],
+  "motor.forward_accel_tau_s": 0.37033606086847487,
+  "motor.forward_accel_limit_mm_s2": 2417.197648303715,
+  "motor.brake_decel_mm_s2": 995.5540276680849,
+  "motor.brake_slide_decel_mm_s2": 995.5540276680849,
+  "motor.k_rev_mm_s_per_pwm": 5.955396391570356,
+  "motor.pwm0_rev": 43.607723770407624,
+  "encoder.counts_per_mm": 7.967778853127528,
+  "encoder.slip_c_speed": -8.288537189492444e-06,
+  "encoder.slip_c_acc": -9.128503918742649e-06,
+  "encoder.slip_c_acc_cap": 0.013692755878113973,
+  "encoder.slip_c_scrub": 0.0
+}

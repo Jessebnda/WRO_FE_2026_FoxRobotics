@@ -710,7 +710,7 @@ class Sim:
                 last_ds = 0.0 + v * sub
                 last_yaw_rate = -(h - h0) / sub
                 # El encoder cuenta la llanta: frenando con la llanta bloqueada no ve lo que patina.
-                enc_update(v_wheel * sub, wheel, (v - v0) / sub, w_max)
+                enc_update(v_wheel * sub, wheel, (v - v0) / sub, w_max, v_wheel)
                 hist_append((t, x, y, h))
                 if t - last_coll_check >= _COLLISION_INTERVAL_S:
                     last_coll_check = t

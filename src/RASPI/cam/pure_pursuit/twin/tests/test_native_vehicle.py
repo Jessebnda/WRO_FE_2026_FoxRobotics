@@ -25,7 +25,7 @@ def test_native_vehicle_exact(variant):
         b._integrate_substep(*cmd)
         assert tuple(getattr(a,k) for k in _FIELDS)==tuple(getattr(b,k) for k in _FIELDS), (i,cmd)
 
-@pytest.mark.parametrize('variant', range(4))
+@pytest.mark.parametrize('variant', range(5))
 @pytest.mark.parametrize('drain_period', [0, 1, 17])
 def test_sil_native_advance_exact(variant, drain_period):
     """Whole SIL calls, including multi-step delays and sensor boundaries, agree bitwise."""
@@ -44,6 +44,9 @@ def test_sil_native_advance_exact(variant, drain_period):
     elif variant == 3:
         p.motor = dataclasses.replace(p.motor, brake_lock_speed_mm_s=20,
                                       a_lat_left_mm_s2=300, a_lat_right_mm_s2=200)
+    elif variant == 4:
+        p.encoder = dataclasses.replace(p.encoder, slip_c_speed=7e-5,
+                                        slip_c_acc=-2e-5, slip_c_acc_cap=.03)
     vehicles = [NativeVehicle(p, 12, -50, 27, v=700) for _ in range(2)]
     encoders = [Encoder(p.encoder, np.random.default_rng(42)) for _ in range(2)]
     defines = {"FOX_ENCODER": "1", "FOX_TOF": "1"}
@@ -67,7 +70,7 @@ def test_sil_native_advance_exact(variant, drain_period):
             v._integrate_substep(sub, *actuators)
             last[0] = 0.0 + v.v * sub
             last[1] = -(v.heading_deg - h0) / sub
-            enc.update(v.v_wheel * sub, v.last_wheel_deg, (v.v - v0) / sub, maximum)
+            enc.update(v.v_wheel * sub, v.last_wheel_deg, (v.v - v0) / sub, maximum, v.v_wheel)
             histories[0].append((t, v.x, v.y, v.heading_deg))
             if t - last[2] >= .005:
                 last[2] = t

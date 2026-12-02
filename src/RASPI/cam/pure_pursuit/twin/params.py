@@ -292,6 +292,7 @@ class EncoderParams:
     slip_c_acc: float = 2e-5
     slip_c_acc_cap: float = 0.05
     slip_c_scrub: float = 0.02
+    slip_c_speed: float = 0.0  # multiplicador por velocidad absoluta de la rueda (mm/s)
 
     def __post_init__(self) -> None:
         _prov("encoder.counts_per_mm", "medido", "calib 2026-10-19 enc_runs (CalibFox x4): 5.45 cuentas/mm")
@@ -515,6 +516,20 @@ class TwinParams:
     tof: ToFParams = field(default_factory=ToFParams)
     camera: CameraParams = field(default_factory=CameraParams)
     timing: TimingParams = field(default_factory=TimingParams)
+
+    def __post_init__(self) -> None:
+        if os.environ.get("TWIN_CAL_1202") != "1":
+            return
+        from pathlib import Path
+        import json
+
+        profile = json.loads(Path(__file__).with_name("cal_1202.json").read_text())
+        for key, value in profile.items():
+            group, name = key.split(".")
+            if isinstance(value, list):
+                value = tuple(tuple(item) if isinstance(item, list) else item for item in value)
+            setattr(getattr(self, group), name, value)
+            _prov(key, "medido", "TWIN_CAL_1202=1: identificación en lazo abierto, servo nuevo sobre loseta")
 
     def describe(self) -> list[str]:
         """Líneas para imprimir al arrancar el twin (estilo INVENTED)."""
