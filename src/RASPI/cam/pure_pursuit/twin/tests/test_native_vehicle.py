@@ -25,7 +25,7 @@ def test_native_vehicle_exact(variant):
         b._integrate_substep(*cmd)
         assert tuple(getattr(a,k) for k in _FIELDS)==tuple(getattr(b,k) for k in _FIELDS), (i,cmd)
 
-@pytest.mark.parametrize('variant', range(5))
+@pytest.mark.parametrize('variant', range(6))
 @pytest.mark.parametrize('drain_period', [0, 1, 17])
 def test_sil_native_advance_exact(variant, drain_period):
     """Whole SIL calls, including multi-step delays and sensor boundaries, agree bitwise."""
@@ -47,6 +47,8 @@ def test_sil_native_advance_exact(variant, drain_period):
     elif variant == 4:
         p.encoder = dataclasses.replace(p.encoder, slip_c_speed=7e-5,
                                         slip_c_acc=-2e-5, slip_c_acc_cap=.03)
+    elif variant == 5:
+        p.encoder = dataclasses.replace(p.encoder, slip_c_floor=.02, slip_c_start=.4, slip_start_mm=120.)
     vehicles = [NativeVehicle(p, 12, -50, 27, v=700) for _ in range(2)]
     encoders = [Encoder(p.encoder, np.random.default_rng(42)) for _ in range(2)]
     defines = {"FOX_ENCODER": "1", "FOX_TOF": "1"}

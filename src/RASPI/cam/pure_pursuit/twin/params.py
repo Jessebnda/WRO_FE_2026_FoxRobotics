@@ -298,6 +298,9 @@ class EncoderParams:
     slip_c_acc_cap: float = 0.05
     slip_c_scrub: float = 0.02
     slip_c_speed: float = 0.0  # multiplicador por velocidad absoluta de la rueda (mm/s)
+    slip_c_floor: float = 0.0  # patinaje constante rueda-piso (loseta); no toca counts_per_mm
+    slip_c_start: float = 0.0  # sobreconteo extra al arrancar desde parado, decae lineal en slip_start_mm
+    slip_start_mm: float = 100.0
 
     def __post_init__(self) -> None:
         _prov("encoder.counts_per_mm", "medido", "calib 2026-10-19 enc_runs (CalibFox x4): 5.45 cuentas/mm")
@@ -528,6 +531,14 @@ class TwinParams:
     timing: TimingParams = field(default_factory=TimingParams)
 
     def __post_init__(self) -> None:
+        if os.environ.get("TWIN_SLIP_REAL") == "1":
+            # Sobreconteo rueda-piso medido con LOCUPD en 688-763 (nuevo/loseta, vueltas 2-3): error a lo largo de
+            # la recta p50 +1.6 % (p10 -2.4, p90 +5.7) contra ~0 del gemelo. No toca counts_per_mm.
+            self.encoder.slip_c_floor = 0.016
+            _prov("encoder.slip_c_floor", "medido", "TWIN_SLIP_REAL=1: LOCUPD a lo largo de la recta, loseta nuevo")
+            if os.environ.get("TWIN_SLIP_START"):   # "c,mm": sobreconteo al arrancar desde parado (SWING), de parking
+                c, mm = os.environ["TWIN_SLIP_START"].split(",")
+                self.encoder.slip_c_start, self.encoder.slip_start_mm = float(c), float(mm)
         if os.environ.get("TWIN_CAL_1202") != "1":
             return
         from pathlib import Path
