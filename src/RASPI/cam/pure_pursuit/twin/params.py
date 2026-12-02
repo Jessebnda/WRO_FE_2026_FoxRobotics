@@ -524,7 +524,12 @@ class TwinParams:
         import json
 
         profile = json.loads(Path(__file__).with_name("cal_1202.json").read_text())
+        # Ablación: TWIN_CAL_1202_ONLY / _SKIP = subcadenas de clave separadas por coma.
+        only = [x for x in os.environ.get("TWIN_CAL_1202_ONLY", "").split(",") if x]
+        skip = [x for x in os.environ.get("TWIN_CAL_1202_SKIP", "").split(",") if x]
         for key, value in profile.items():
+            if (only and not any(x in key for x in only)) or any(x in key for x in skip):
+                continue
             group, name = key.split(".")
             if isinstance(value, list):
                 value = tuple(tuple(item) if isinstance(item, list) else item for item in value)

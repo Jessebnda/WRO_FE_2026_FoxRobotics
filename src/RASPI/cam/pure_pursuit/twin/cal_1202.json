@@ -4,8 +4,6 @@
   "steering.slew_deg_per_s": 1424.7522548249824,
   "steering.lag_tau_s": 0.08076349844394437,
   "steering.backlash_deg": 3.046258320089842,
-  "steering.wheel_max_right_deg": 62.0,
-  "steering.wheel_max_left_deg": 62.0,
   "steering.table_right": [
     [
       0,
@@ -25,7 +23,7 @@
     ],
     [
       90,
-      53.99936340491736
+      53.0
     ]
   ],
   "steering.table_left": [
@@ -47,19 +45,11 @@
     ],
     [
       90,
-      49.38938157302424
+      53.0
     ]
   ],
   "motor.a_lat_right_mm_s2": 2172.198787408417,
   "motor.a_lat_left_mm_s2": 2454.724311680603,
-  "motor.slow_forward_radii_mm": [
-    258.0266573755363,
-    258.0266573755363
-  ],
-  "motor.reverse_radii_mm": [
-    135.86508961615428,
-    278.6572029766618
-  ],
   "motor.forward_curve": [
     [
       85,
@@ -87,10 +77,5 @@
   "motor.brake_decel_mm_s2": 995.5540276680849,
   "motor.brake_slide_decel_mm_s2": 995.5540276680849,
   "motor.k_rev_mm_s_per_pwm": 5.955396391570356,
-  "motor.pwm0_rev": 43.607723770407624,
-  "encoder.counts_per_mm": 7.967778853127528,
-  "encoder.slip_c_speed": -8.288537189492444e-06,
-  "encoder.slip_c_acc": -9.128503918742649e-06,
-  "encoder.slip_c_acc_cap": 0.013692755878113973,
-  "encoder.slip_c_scrub": 0.0
+  "motor.pwm0_rev": 43.607723770407624
 }
