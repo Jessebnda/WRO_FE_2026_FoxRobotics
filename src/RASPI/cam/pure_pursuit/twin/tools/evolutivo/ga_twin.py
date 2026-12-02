@@ -143,6 +143,9 @@ class Evaluador:
     def __init__(self, a):
         self.out = Path(a.out).resolve()
         self.procs, self.casos = a.procs, [ACOMODOS[i] for i in a.casos]
+        self.seed = a.seed or 1
+        if a.seed:
+            self.casos = [None]                                  # acomodo sale de la seed del gemelo
         self.stop_tc = 4 * a.vueltas
         self.plana = a.aptitud == "plana"
         self.presupuesto = a.carreras or 10**9
@@ -163,12 +166,13 @@ class Evaluador:
         if key in self.cache:
             return self.cache[key]
         tag = f"c{hashlib.sha1(key[0].encode()).hexdigest()[:10]}_a{caso}"
-        env = dict(self.env, TWIN_LAYOUT=self.casos[caso],
-                   TWIN_PI_EXTRA=json.dumps({**self.base, **PI_BANCO, **valores}))
-        out = self.out / "carreras" / tag / f"n{ruido}" / "s1.out"
+        env = dict(self.env, TWIN_PI_EXTRA=json.dumps({**self.base, **PI_BANCO, **valores}))
+        if self.casos[caso]:
+            env["TWIN_LAYOUT"] = self.casos[caso]
+        out = self.out / "carreras" / tag / f"n{ruido}" / f"s{self.seed}.out"
         if not (out.exists() and "STOP" in out.read_text(errors="ignore")):
             self.usadas += 1                                     # caché en disco: no cuenta ni corre
-            subprocess.run(["bash", str(UNO), tag, "4.28", "5.8", str(ruido), "1"], cwd=CAM, env=env,
+            subprocess.run(["bash", str(UNO), tag, "4.28", "5.8", str(ruido), str(self.seed)], cwd=CAM, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         f = self._aptitud(out)
         shutil.rmtree(out.with_suffix(""), ignore_errors=True)   # detalle de la carrera ~5 MB: llenó el disco; queda el .out
@@ -266,6 +270,31 @@ def ag(a):
                 c = p1
             c = "".join(("1" if x == "0" else "0") if rng.random() < 1.0 / NBITS else x for x in c)
             hijos.append(c)
+        pob = hijos
+
+
+def blx(a):
+    """AG real del equipo (doc 12-01): BLX-α 0.3, torneo 2, Pc 0.9, Pm 0.10/gen, σ 0.12, élite 1, ind. 0 = base,
+    aptitud = promedio de los ruidos 1 y 2 (fijos)."""
+    rng, ev, log = random.Random(a.semilla), Evaluador(a), Log(Path(a.out), "blx", a)
+    pob = [a_unit(base_carrera())] + [[rng.random() for _ in GENES] for _ in range(a.pob - 1)]
+    for g in range(a.gen):
+        unicos = list({json.dumps(u): u for u in pob}.values())
+        vals = [de_unit(u) for u in unicos]
+        f1, f2 = ev.evaluar(vals, 1), ev.evaluar(vals, 2)
+        apt = {json.dumps(u): (x + y) / 2 for u, x, y in zip(unicos, f1, f2)}
+        f = lambda u: apt[json.dumps(u)]
+        elite = min(pob, key=f)
+        log.gen(g, ev, [f(u) for u in pob], de_unit(elite), f(elite), 2)
+        hijos = [elite]
+        while len(hijos) < a.pob:
+            p1, p2 = (min(rng.sample(pob, 2), key=f) for _ in range(2))
+            if rng.random() < 0.9:
+                c = [rng.uniform(min(x, y) - 0.3 * abs(x - y), max(x, y) + 0.3 * abs(x - y)) for x, y in zip(p1, p2)]
+            else:
+                c = list(p1)
+            c = [x + rng.gauss(0, 0.12) if rng.random() < 0.10 else x for x in c]
+            hijos.append([min(1.0, max(0.0, x)) for x in c])     # reparación: rango; de_unit redondea PWM y 20 mm
         pob = hijos
 
 
@@ -372,7 +401,7 @@ def ver(a):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("metodo", choices=["ag", "es", "azar", "coord", "ruido", "validar", "ver"])
+    p.add_argument("metodo", choices=["ag", "blx", "es", "azar", "coord", "ruido", "validar", "ver"])
     p.add_argument("--out", required=True)
     p.add_argument("--pob", type=int, default=14)
     p.add_argument("--gen", type=int, default=20)
@@ -388,8 +417,9 @@ def main():
     p.add_argument("--n", type=int, default=30)
     p.add_argument("--genoma")
     p.add_argument("--ruidos", type=int, default=4)
+    p.add_argument("--seed", type=int, default=0, help="acomodo = seed del gemelo (en vez de --casos)")
     a = p.parse_args()
-    {"ag": ag, "es": es, "azar": azar, "coord": coord, "ruido": ruido, "validar": validar, "ver": ver}[a.metodo](a)
+    {"ag": ag, "blx": blx, "es": es, "azar": azar, "coord": coord, "ruido": ruido, "validar": validar, "ver": ver}[a.metodo](a)
 
 
 if __name__ == "__main__":
