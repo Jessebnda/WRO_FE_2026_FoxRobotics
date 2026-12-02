@@ -5,6 +5,7 @@ from __future__ import annotations
 import ctypes
 import math
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -588,13 +589,22 @@ class CameraModel:
         TWIN_CAMERA_FROM_CALIB (ruta o 1=bev_calib.npz) usa el mismo PnP y H
         que el Pi (requiere TWIN_LENS_CALIB si la homografía es con lente)."""
         raw = os.environ.get("TWIN_CAMERA_FROM_CALIB", "")
+        fis = os.environ.get("TWIN_CAM_FISICA", "")
+        if fis:
+            # Cámara física (la que renderiza) separada de la calibración que decodifica la Pi (TWIN_PI_CALIB).
+            raw = fis
         if not raw:
             cam = cls(twin.camera, twin)
             bev, err = cam.build_bev()
             return cam, bev, err, None
-        bev_path = Path(raw) if raw not in ("1", "true", "yes") else C.CALIB_FILE
+        calib_dir = Path(__file__).resolve().parent / "calib"
+        named = {"1202": calib_dir / "bev_calib_fisica_1202.npz", "nueva": calib_dir / "bev_calib_fisica_1202.npz",
+                 "vieja": calib_dir / "bev_calib_pi_1202_vieja.npz"}
+        fis_path = named[raw] if fis and raw in named else (Path(raw) if raw not in ("1", "true", "yes") else C.CALIB_FILE)
+        pi_raw = os.environ.get("TWIN_PI_CALIB", "")
+        bev_path = (named[pi_raw] if pi_raw in named else Path(pi_raw)) if pi_raw else fis_path
         cam, report = cls.from_calib_npz(
-            bev_path,
+            fis_path,
             twin=twin,
             lens_path=os.environ.get("TWIN_LENS_CALIB"),
         )
@@ -602,6 +612,14 @@ class CameraModel:
         err = float(bev.last_reproj_err_px or 0.0)
         if bev.H is not None:
             cam._attach_wide_warp(bev, bev.H)
+        if pi_raw == "vieja":
+            # La Pi vieja decodificaba con 24.54/77.2/154.1 (wro_calib.json): altura de señal y pie de cámara.
+            for k, v in (("CAMERA_TILT_DEG", 24.54), ("CAMERA_HEIGHT_MM", 77.2), ("CAMERA_FWD_MM", 154.1)):
+                setattr(C, k, v)
+            for m in ("pure_pursuit.digital_map", "pure_pursuit.salida_cajon"):
+                if m in sys.modules:   # constante de módulo calculada al importar
+                    sys.modules[m]._CAM_AHEAD_MM = 154.1
+        report = {**report, "fisica": str(fis_path), "pi_calib": str(bev_path)}
         return cam, bev, err, report
 
     # ── geometría de escena (igual que chassis_twin) ────────────────────────
