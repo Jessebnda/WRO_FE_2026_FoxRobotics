@@ -203,6 +203,9 @@ class ToF:
         if p.oblique_deg and sensor_id in p.short_map_ids:   # sesgo oblicuo medido: el cono ancho lee corto en ángulo
             inc = math.degrees(math.acos(min(1.0, ccos[best_key] / total_sig)))
             mean_d += float(np.interp(inc, p.oblique_deg, p.oblique_bias_mm))
+        if p.roi_fov and self.park_roi and sensor_id in p.park_roi_ids:
+            # ROI 16 de los laterales en parking lee corto: real-Pi (pose) en 688-735 -20..-30 mm a 10-40 cm; .ino: -50 a 60 cm, -190 a 80
+            mean_d += float(np.interp(mean_d, (100.0, 300.0, 450.0, 600.0, 800.0), (-20.0, -25.0, -30.0, -55.0, -190.0)))
         noise = self.rng.normal(0.0, sigma)
         out = mean_d * (1.0 + self.rng.normal(0.0, p.noise_rel)) + noise
         # El firmware tira todo lo que no sea status 0 (-1).
