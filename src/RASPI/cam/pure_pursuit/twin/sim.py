@@ -512,6 +512,8 @@ class Sim:
         cam_noise = float(os.environ.get("TWIN_CAM_NOISE") or 0.0)
         cam_sjit = float(os.environ.get("TWIN_CAM_SIGN_JITTER_MM") or 0.0)
         cam_jit = np.zeros(2)
+        orc_mode = os.environ.get("TWIN_ORACULO", "")   # "1" = sin cámara; "collect" = mide oráculo vs detect_on
+        oracle = orc_log = None
         field = self.field_override if self.field_override is not None else randomize(self.seed, start=self.start, park_pos=self.park_pos)
         if self.field_override is None and os.environ.get("TWIN_LAYOUT"):
             field = layout_field(os.environ["TWIN_LAYOUT"], start=self.start)  # pista de una corrida real; la semilla solo cambia el ruido
@@ -594,6 +596,12 @@ class Sim:
             flush=True,
         )
 
+        if orc_mode in ("1", "collect"):
+            from .oracle import Oracle
+            oracle = Oracle(cam, bev, rng=np.random.default_rng([self.seed, 0 if _ns is None else int(_ns), 11]),
+                            noise=None if orc_mode == "collect" else None)
+            if orc_mode == "collect":
+                orc_log = open(os.environ["TWIN_ORACULO_LOG"].replace("{seed}", str(self.seed)), "w")
         fw = FirmwareSIL(
             overrides=self.fw_overrides,
             defines=self.fw_defines,
@@ -1025,15 +1033,26 @@ class Sim:
                             rfield = _dc.replace(field, signs=[_dc.replace(
                                 sg, x=sg.x + float(cam_rng.normal(0.0, cam_sjit)), y=sg.y + float(cam_rng.normal(0.0, cam_sjit)))
                                 for sg in field.signs])
-                        frame = cam.render_camera(rfield, px, py, ph)
-                        if cam_exp > 0.0:
+                        ofr = None
+                        if oracle is not None and orc_mode == "1":
+                            ofr = oracle.frame(rfield, px, py, ph, runtime.vision.min_contour_area)
+                            frame = None
+                        else:
+                            frame = cam.render_camera(rfield, px, py, ph)
+                        if oracle is not None and orc_mode == "collect":
+                            # modo medición: render normal + oráculo; guarda (caja oráculo, caja de detect_on) por cuadro
+                            _o = oracle.frame(rfield, px, py, ph, runtime.vision.min_contour_area)
+                            _d = runtime.vision.detect_on(frame.copy())[1]
+                            orc_log.write(json.dumps({"t": round(t_end, 3), "armed": armed, "pose": [px, py, ph],
+                                                      "o": _o.truth, "d": {k: _d.get(k, []) for k in ("Red", "Green")}}) + "\n")
+                        if frame is not None and cam_exp > 0.0:
                             acc = frame.astype(np.float32)
                             _n = int(os.environ.get("TWIN_CAM_EXPOSURE_N") or 3)
                             for _i in range(1, _n):
                                 qx, qy, qh = _pose_at(history, max(0.0, t_cam - cam_exp * _i / (_n - 1)))
                                 acc += cam.render_camera(rfield, qx, qy, qh)
                             frame = (acc / _n).astype(np.uint8)
-                        if cam_noise > 0.0:
+                        if frame is not None and cam_noise > 0.0:
                             frame = np.clip(frame + cam_rng.normal(0.0, cam_noise, frame.shape), 0, 255).astype(np.uint8)
                         render_s += time.perf_counter() - t_render0
                         t_proc0 = time.perf_counter()
@@ -1043,7 +1062,7 @@ class Sim:
                             frame_callback, "wants_images", lambda: True)()
                         result = runtime.process_frame(
                             frame, now=t_end, armed=armed,
-                            need_bev_frame=want_img,
+                            need_bev_frame=want_img, oracle=ofr,
                         )
                         pi_ms = (time.perf_counter() - t_proc0) * 1000.0
                         pi_s += pi_ms / 1000.0
