@@ -39,6 +39,7 @@ _COLLISION_INTERVAL_S = 0.005
 _STUCK_WINDOW_S = 8.0
 _STUCK_PROGRESS_MM = 50.0
 _STOP_M2 = os.environ.get("TWIN_STOP_M2") == "1"
+_STOP_3V = os.environ.get("TWIN_STOP_3V") == "1"
 _STOP_EXIT = os.environ.get("TWIN_STOP_EXIT") == "1"   # corta al salir de INICIO (est I -> otro): banco de salida del cajón
 _STOPPED_SPEED_MM_S = 15.0
 _STOPPED_HOLD_S = 0.5
@@ -941,6 +942,10 @@ class Sim:
                             break
                     tpr_s = _parse_ack_field(link._last_ack, "tpr")
                     tpr = int(tpr_s) if tpr_s else 12
+                    # TWIN_STOP_3V=1: corta al completar las 3 vueltas (evolutivo: solo se evalúan las vueltas)
+                    if _STOP_3V and tc is not None and tc >= tpr:
+                        stop_reason = "3v"
+                        break
 
                     if (
                         freeze_at_tc > 0
