@@ -22,7 +22,7 @@ Uso (cwd = src/RASPI/cam, Python del .venv):
 """
 from __future__ import annotations
 
-import argparse, hashlib, json, math, os, random, statistics as st, subprocess, sys, time
+import argparse, hashlib, json, math, os, random, shutil, statistics as st, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -171,6 +171,7 @@ class Evaluador:
             subprocess.run(["bash", str(UNO), tag, "4.28", "5.8", str(ruido), "1"], cwd=CAM, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         f = self._aptitud(out)
+        shutil.rmtree(out.with_suffix(""), ignore_errors=True)   # detalle de la carrera ~5 MB: llenó el disco; queda el .out
         self.cache[key] = f
         return f
 
