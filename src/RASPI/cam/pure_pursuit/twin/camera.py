@@ -554,7 +554,9 @@ class CameraModel:
         cam_to_robot = R.T
         axis = cam_to_robot @ np.array([0.0, 0.0, 1.0])
         x_img = cam_to_robot @ np.array([1.0, 0.0, 0.0])
-        wb = twin.vehicle.wheelbase_mm
+        # Origen del BEV: la Pi pone el suelo (0, 0) a BEV_ORIGIN_AHEAD_OF_REAR_AXLE_MM (100) del eje trasero, no a la
+        # batalla (113). Con 113 el lente sale 13 mm más adelante que el 133 de config (146 vs 133). Opt-in.
+        wb = float(os.environ.get("TWIN_CAM_ORIGEN_MM") or twin.vehicle.wheelbase_mm)
         report = {
             "hfov_deg": best_hfov,
             "reproj_err_px": err,
