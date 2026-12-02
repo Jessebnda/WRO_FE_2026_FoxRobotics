@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Evolutivo ICC390 sobre el gemelo: AG binario (Gray por campo, 71 bits) vs ES, búsqueda al azar y por coordenadas.
+"""Evolutivo ICC390 sobre el gemelo: AG binario (Gray por campo, 65 bits, 10 genes de decisión) vs ES, búsqueda al azar y por coordenadas.
 
 Cada evaluación = los acomodos de --casos (los 3 primeros de ACOMODOS cubren 52% de las fallas sistemáticas del
 gemelo) con UN ruido común por generación; el élite (AG) / los padres (ES) se reevalúan cada generación y su aptitud
@@ -31,20 +31,25 @@ UNO = CAM / "pure_pursuit/twin/tools/latencia/uno.sh"
 CARRERA = CAM / "pure_pursuit/carrera.json"
 PY = os.environ.get("FOX_PY", "/Users/jesse/Documents/GitHub/FoxRobotics/.venv/bin/python")
 
-# 8 genes, 71 bits (propuesta ICC390). (nombre, llave de config, min, max, bits, entero)
+# 10 genes de DECISIÓN (velocidad contra riesgo), Gray por campo. No van latencia Pi->motor, retardo del freno ni
+# K PWM->mm/s: son medidas físicas del carro; si se optimizan el AG le miente al modelo (latencia 0 siempre gana).
+# (nombre, llave de config, min, max, bits, entero). Enteros con niveles sobrantes: clip al máximo.
 GENES = [
-    ("a_lat",      "ROUTE_PROFILE_A_LAT_MM_S2",    2000.0, 2900.0, 10, False),
-    ("frenado",    "ROUTE_PROFILE_A_BRAKE_MM_S2",  2000.0, 3500.0, 10, False),
-    ("adelanto",   "ROUTE_PROFILE_BRAKE_FF_S",        0.0,    0.15, 10, False),
-    ("latencia",   "ROUTE_PROFILE_LATENCY_S",        0.06,    0.20, 10, False),
-    ("senal",      "ROUTE_PROFILE_SIGN_MM",         180.0,  320.0, 10, False),
-    ("cercana",    "ROUTE_PROFILE_SIGN_NEAR_MM",    100.0,  220.0, 10, False),
-    ("pwm_ciegas", "ROUTE_PROFILE_SIGN_TIGHT_PWM",     95,    120,   5, True),   # 26 niveles en 32: clip
-    ("pwm_min",    "ROUTE_PROFILE_MIN_PWM",           190,    235,   6, True),   # 46 niveles en 64: clip
+    ("a_lat",        "ROUTE_PROFILE_A_LAT_MM_S2",   2000.0, 2900.0, 7, False),  # agarre medido 2400 izq / 2750 der
+    ("frenado",      "ROUTE_PROFILE_A_BRAKE_MM_S2", 2000.0, 3500.0, 7, False),
+    ("senal",        "ROUTE_PROFILE_SIGN_MM",        150.0,  320.0, 7, False),
+    ("cercana",      "ROUTE_PROFILE_SIGN_NEAR_MM",   100.0,  250.0, 7, False),  # reparada a <= senal - 20
+    ("pwm_ciegas",   "ROUTE_BLIND_PWM",                110,    220, 7, True),   # vuelta 1 sin mapa: 111 niveles en 128
+    ("pwm_min",      "ROUTE_PROFILE_MIN_PWM",          190,    255, 7, True),   # vueltas 2-3: 66 niveles en 128
+    ("holgura",      "ROUTE_HARD_CLEAR_MM",           55.0,  100.0, 6, False),  # deriva real de pose 4-8 cm
+    ("w_clear",      "ROUTE_W_CLEAR",                  4.0,   24.0, 6, False),
+    ("w_clear_full", "ROUTE_FULL_W_CLEAR",             1.0,    8.0, 5, False),
+    ("salida_esq",   "ROUTE_CORNER_EXIT_CLEAR_MM",    50.0,  100.0, 6, False),  # con 40 rozó en el real (orillas170)
 ]
 NBITS = sum(g[4] for g in GENES)
-assert NBITS == 71
+assert NBITS == 65
 PEN, PEN_AVANCE = 60.0, 20.0
+HOLGURA_SENAL_MM = 40.0          # pasar más cerca castiga 0.05 s por mm (la pose real deriva 4-8 cm)
 
 # Acomodos escogidos por cobertura de fallas sistemáticas del gemelo (barrido base1201c, 12 227 semillas).
 ACOMODOS = [
@@ -127,7 +132,10 @@ def base_carrera() -> dict:
     sys.path.insert(0, str(CAM))
     from pure_pursuit import config as C
     d = json.loads(CARRERA.read_text())
-    return {k: v for k, v in d.items() if not k.startswith("_") and hasattr(C, k)}
+    out = {k: v for k, v in d.items() if not k.startswith("_") and hasattr(C, k)}
+    for _n, k, *_ in GENES:                                      # genes que carrera.json no fija: default de config.py
+        out.setdefault(k, getattr(C, k))
+    return out
 
 
 # ── evaluador ───────────────────────────────────────────────────────────────
@@ -176,7 +184,8 @@ class Evaluador:
         malas += [v.get("t", 0) for v in j.get("pass_side_violations") or []]
         malas += [c.get("t", 0) for c in j.get("ignored_contacts") or []]
         if not malas and j.get("stop_reason") in ("tc", "3v"):
-            return float(j["total_time_s"])
+            h = float(j.get("min_clearance_sign_mm", 999.0))
+            return float(j["total_time_s"]) + 0.05 * max(0.0, HOLGURA_SENAL_MM - h)
         if self.plana:
             return PEN
         tt = float(j.get("total_time_s") or 1.0)
