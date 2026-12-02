@@ -172,6 +172,7 @@ def main():
     parser.add_argument("tele", type=Path)
     parser.add_argument("--tag", required=True)
     parser.add_argument("--config-rev", default="a8184b83")
+    parser.add_argument("--ino-rev")
     parser.add_argument("--layout")
     parser.add_argument("--banco", type=Path, default=BANK)
     parser.add_argument("--solo-compara", action="store_true")
@@ -190,10 +191,17 @@ def main():
     if not args.solo_compara:
         config = json.loads(subprocess.check_output(
             ["git", "show", f"{args.config_rev}:{CONFIG}"], cwd=WORKTREE))
-        config = {k: v for k, v in config.items() if not k.startswith("_")}
+        cfg_text = (WORKTREE / "src/RASPI/cam/pure_pursuit/config.py").read_text(encoding="utf-8")
+        # llaves de commits viejos que el config.py actual ya no tiene serían no-op (costo.py aborta)
+        config = {k: v for k, v in config.items() if not k.startswith("_") and re.search(rf"^{k}\s*[:=]", cfg_text, re.M)}
+        if args.ino_rev:   # .ino que corría el carro ese día (el gemelo lo toma con TWIN_INO_FILE)
+            ino = Path(os.environ.get("TMPDIR", "/tmp")) / f"carrera_{args.ino_rev}.ino"
+            ino.write_bytes(subprocess.check_output(
+                ["git", "show", f"{args.ino_rev}:src/ESP32/PurePursuitCarrera/PurePursuitCarrera.ino"], cwd=WORKTREE))
+            os.environ["TWIN_INO_FILE"] = str(ino)
         env = dict(os.environ, M2_SEEDS=os.environ.get("M2_SEEDS") or " ".join(map(str, SEEDS)),
                    M2_EXTRA="," + json.dumps(config)[1:-1],
-                   TWIN_TRACE_ROUTE="1", TWIN_STOP_M2="0")
+                   TWIN_TRACE_ROUTE="1", TWIN_STOP_M2="0", **({"TWIN_INO_FILE": os.environ["TWIN_INO_FILE"]} if "TWIN_INO_FILE" in os.environ else {}))
         subprocess.run(["bash", str(args.banco / "m2.sh"), str(WORKTREE), args.tag, "4", layout],
                        check=True, env=env, stdout=sys.stderr)
 

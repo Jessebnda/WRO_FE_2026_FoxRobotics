@@ -601,7 +601,8 @@ class CameraModel:
             return cam, bev, err, None
         calib_dir = Path(__file__).resolve().parent / "calib"
         named = {"1202": calib_dir / "bev_calib_fisica_1202.npz", "nueva": calib_dir / "bev_calib_fisica_1202.npz",
-                 "vieja": calib_dir / "bev_calib_pi_1202_vieja.npz"}
+                 "vieja": calib_dir / "bev_calib_pi_1202_vieja.npz",
+                 "1201_1605": calib_dir / "bev_calib_pi_1201_1605.npz"}
         fis_path = named[raw] if fis and raw in named else (Path(raw) if raw not in ("1", "true", "yes") else C.CALIB_FILE)
         pi_raw = os.environ.get("TWIN_PI_CALIB", "")
         bev_path = (named[pi_raw] if pi_raw in named else Path(pi_raw)) if pi_raw else fis_path
@@ -614,13 +615,14 @@ class CameraModel:
         err = float(bev.last_reproj_err_px or 0.0)
         if bev.H is not None:
             cam._attach_wide_warp(bev, bev.H)
-        if pi_raw == "vieja":
-            # La Pi vieja decodificaba con 24.54/77.2/154.1 (wro_calib.json): altura de señal y pie de cámara.
-            for k, v in (("CAMERA_TILT_DEG", 24.54), ("CAMERA_HEIGHT_MM", 77.2), ("CAMERA_FWD_MM", 154.1)):
+        pi_cam = {"vieja": (24.54, 77.2, 154.1), "1201_1605": (23.79, 74.9, 142.2)}.get(pi_raw)
+        if pi_cam:
+            # La Pi decodificaba con CAMERA_* de wro_calib.json (vieja 12-01 18:51: 24.54/77.2/154.1; 16:05: 23.79/74.9/142.2).
+            for k, v in zip(("CAMERA_TILT_DEG", "CAMERA_HEIGHT_MM", "CAMERA_FWD_MM"), pi_cam):
                 setattr(C, k, v)
             for m in ("pure_pursuit.digital_map", "pure_pursuit.salida_cajon"):
                 if m in sys.modules:   # constante de módulo calculada al importar
-                    sys.modules[m]._CAM_AHEAD_MM = 154.1
+                    sys.modules[m]._CAM_AHEAD_MM = pi_cam[2]
         report = {**report, "fisica": str(fis_path), "pi_calib": str(bev_path)}
         return cam, bev, err, report
 
