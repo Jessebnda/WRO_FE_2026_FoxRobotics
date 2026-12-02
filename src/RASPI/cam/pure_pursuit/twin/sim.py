@@ -39,6 +39,7 @@ _COLLISION_INTERVAL_S = 0.005
 _STUCK_WINDOW_S = 8.0
 _STUCK_PROGRESS_MM = 50.0
 _STOP_M2 = os.environ.get("TWIN_STOP_M2") == "1"
+_STOP_EXIT = os.environ.get("TWIN_STOP_EXIT") == "1"   # corta al salir de INICIO (est I -> otro): banco de salida del cajón
 _STOPPED_SPEED_MM_S = 15.0
 _STOPPED_HOLD_S = 0.5
 
@@ -544,7 +545,7 @@ class Sim:
         surprise_judge = SurpriseJudge(special, field.direction) if special is not None else None
         world = World(field)
         vehicle_cls = Vehicle
-        if self.battery is None and os.environ.get("FOX_TWIN_PHYSICS", "native") != "python":
+        if self.battery is None and os.environ.get("FOX_TWIN_PHYSICS", "native") != "python" and not os.environ.get("TWIN_REV_BACKLASH_DEG"):
             from .native_vehicle import NativeVehicle
             from ..native import get_lib
             if get_lib() is not None:
@@ -635,6 +636,7 @@ class Sim:
         progress_anchor_xy = (veh.x, veh.y)
         progress_anchor_hd = veh.heading_deg
         terminado_seen = False
+        exit_seen = False
 
         def _t_s() -> float:
             return fw.now_us / 1e6
@@ -717,7 +719,8 @@ class Sim:
                     check_collision(t)
 
         footprint = None
-        if os.environ.get("TWIN_FOX_V2_FOOTPRINT") == "1":
+        # Huella del CAD (morro de 45 mm, puntas de llanta ±56): el rectángulo 125 ancho hacía chocar 48/48 al salir del cajón.
+        if os.environ.get("TWIN_FOX_V2_FOOTPRINT", "1" if os.environ.get("TWIN_PARK_REAL") == "1" else "0") == "1":
             body = self.params.vehicle
             footprint = fox_v2_footprint(body.length_mm, body.width_mm,
                                          body.rear_overhang_mm, body.wheelbase_mm)
@@ -903,10 +906,18 @@ class Sim:
                             break
 
                     est = _parse_est(link._last_ack)
+                    if _STOP_EXIT:
+                        exit_seen = exit_seen or est == "I"
+                        if exit_seen and est != "I" and est:
+                            stop_reason = "exit"
+                            break
                     if loop_e_us is not None and est != loop_prev_est:
                         # shortcut: supuesto sin medir (Pi apagada 11-26); medir lpm en est=E del journal
                         fw.set_param("loop_overhead_us", loop_e_us if est == "E" else loop_base_us)
                         loop_prev_est = est
+                    if tof.params.roi_fov and not tof.park_roi:
+                        pkf_s = _parse_ack_field(link._last_ack, "pkf")
+                        tof.park_roi = bool(pkf_s) and int(float(pkf_s)) >= 0
                     tc = None
                     tc_s = _parse_ack_field(link._last_ack, "tc")
                     if tc_s is not None:

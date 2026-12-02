@@ -106,6 +106,7 @@ class ToF:
         self._last_sample_t: dict[int, float] = {}
         self._held_mm: dict[int, int] = {}
         self._valid_threshold = self._calibrate_threshold()
+        self.park_roi = False   # el sim lo sube cuando empieza el parking (pkf >= 0)
 
     def _calibrate_threshold(self) -> float:
         """Señal normalizada mínima: pared negra a black_wall_max_mm, incidencia normal."""
@@ -134,9 +135,13 @@ class ToF:
         ox, oy = robot_to_world(mount.right_mm, mount.forward_mm, pose.x, pose.y, pose.heading_deg)
         origin = np.array([ox, oy], dtype=np.float64)
 
+        half = p.half_fov_deg
+        if p.roi_fov:
+            roi = 16 if sensor_id == 3 or (sensor_id in p.park_roi_ids and self.park_roi) else 8
+            half = math.degrees(math.atan(roi / 16.0 * math.tan(math.radians(p.roi16_half_deg))))
         angles, dirs_body = _body_dirs(
-            mount.direction_deg - p.half_fov_deg,
-            mount.direction_deg + p.half_fov_deg + 0.5 * p.ray_step_deg,
+            mount.direction_deg - half,
+            mount.direction_deg + half + 0.5 * p.ray_step_deg,
             p.ray_step_deg,
         )
         h = math.radians(pose.heading_deg)
