@@ -642,6 +642,7 @@ class Sim:
             return fw.now_us / 1e6
 
         trace_localizer = os.environ.get("TWIN_TRACE_LOC") == "1"
+        trace_route = os.environ.get("TWIN_TRACE_ROUTE") == "1"
 
         def _log_trace(extra: dict[str, Any]) -> None:
             nonlocal last_trace_t
@@ -671,11 +672,18 @@ class Sim:
                 if loc is not None:
                     tx, ty, th = loc.transform()
                     row.update(view_tx=tx, view_ty=ty, view_th=th, view_fused=loc.n_used)
-            if trace_localizer and extra.get("pi_frame") and armed:
+            if (trace_localizer or trace_route) and extra.get("pi_frame") and armed:
                 route = getattr(runtime, "_rmode", None)
                 if route is not None and route.loc is not None and route.loc.odom is not None:
                     x, y, heading = route.loc.pose(extra["ack"])
                     row.update(loc_x=x, loc_y=y, loc_heading=heading, loc_fixed=route.fixed)
+                    if trace_route:
+                        confirmed = runtime.digital.confirmed
+                        row["route_confirmed"] = ",".join(
+                            f"{sec}/{seat}:{color}" for (sec, seat), color in confirmed.items()
+                        )
+                        if route.follower is not None and route.follower.i >= 0:
+                            row["route_cte"] = route.follower.cte
             row.update(extra)
             trace.append(row)
 
