@@ -280,12 +280,13 @@ STALL_TAIL_GAP_MM = 5.0
 
 def stall_start_xy(section: str, direction: str, w0: float = _LEFT, *,
                    gap_mm: float = PARK_GAP_MM,
-                   tail_mm: float = STALL_TAIL_GAP_MM) -> tuple[float, float]:
+                   tail_mm: float = STALL_TAIL_GAP_MM,
+                   side_mm: float = STALL_SIDE_GAP_MM) -> tuple[float, float]:
     """Eje trasero del arranque en el cajón. Fuente única: el twin (randomize
     start="cajon") y el ancla del mapa digital (digital_map._stall_xy).
     w0: w de la cara de atrás de la primera madera (ver PARK_W_MIN/MAX)."""
     half_len = _C.ROBOT_LENGTH_MM / 2.0
-    h_center = PARK_BARRIER_INTO_MM - STALL_SIDE_GAP_MM - _C.ROBOT_WIDTH_MM / 2.0
+    h_center = PARK_BARRIER_INTO_MM - side_mm - _C.ROBOT_WIDTH_MM / 2.0
     rear_face = w0 + PARK_BARRIER_THICK_MM
     front_face = rear_face + gap_mm
     if direction == "CW":
@@ -389,6 +390,14 @@ def park_w_of(seed: int, park_pos, *, gap_mm: float = PARK_GAP_MM) -> float:
     return min(w_max, max(PARK_W_MIN, float(park_pos)))
 
 
+def _twin_stall_dimensions() -> tuple[float, float]:
+    # Cajón medido con ToF longitudinales al arrancar (orillas257–261, 11-25).
+    measured = os.environ.get("TWIN_PARK_REAL") == "1"
+    gap_mm = float(os.environ.get("TWIN_PARK_GAP_MM") or (291.0 if measured else PARK_GAP_MM))
+    tail_mm = float(os.environ.get("TWIN_STALL_TAIL_MM") or (35.0 if measured else STALL_TAIL_GAP_MM))
+    return gap_mm, tail_mm
+
+
 def randomize(seed: int | None = None, start: str = "centro", park_pos=None) -> Field:
     """Sorteo como randomize_and_draw_layout_for_obstacle del programa oficial.
 
@@ -405,8 +414,7 @@ def randomize(seed: int | None = None, start: str = "centro", park_pos=None) -> 
         # para que --seed N reproduzca el mismo sorteo.
         return randomize(used_seed, start=start, park_pos=park_pos)
     # Geometría física del campo simulado. La Pi sigue usando el cajón nominal.
-    gap_mm = float(os.environ.get("TWIN_PARK_GAP_MM") or PARK_GAP_MM)
-    tail_mm = float(os.environ.get("TWIN_STALL_TAIL_MM") or STALL_TAIL_GAP_MM)
+    gap_mm, tail_mm = _twin_stall_dimensions()
     forced_direction = os.environ.get("TWIN_FIELD_DIR")
     if forced_direction and forced_direction not in ("CW", "CCW"):
         raise ValueError("TWIN_FIELD_DIR debe ser CW o CCW")
@@ -488,24 +496,9 @@ def randomize(seed: int | None = None, start: str = "centro", park_pos=None) -> 
 
 
 def layout_field(spec: str, start: str = "cajon") -> Field:
-    """Como _layout_field; TWIN_PARK_GAP_MM / TWIN_STALL_TAIL_MM = cajón medido en las corridas reales
-    (tB≈35, tF≈129 al arrancar -> hueco ~295, cola a ~36 de la madera)."""
-    import os
-    g = globals()
-    saved = (g["PARK_GAP_MM"], g["STALL_TAIL_GAP_MM"], g["STALL_SIDE_GAP_MM"])
-    # shortcut: cambia solo la pista del gemelo mientras se arma el Field (la Pi sigue creyendo el valor del
-    # reglamento, como el carro real); si se vuelve permanente, pasar el hueco como argumento.
-    g["PARK_GAP_MM"] = float(os.environ.get("TWIN_PARK_GAP_MM") or saved[0])
-    g["STALL_TAIL_GAP_MM"] = float(os.environ.get("TWIN_STALL_TAIL_MM") or saved[1])
-    g["STALL_SIDE_GAP_MM"] = float(os.environ.get("TWIN_STALL_SIDE_MM") or saved[2])
-    try:
-        return _layout_field(spec, start)
-    finally:
-        g["PARK_GAP_MM"], g["STALL_TAIL_GAP_MM"], g["STALL_SIDE_GAP_MM"] = saved
-
-
-def _layout_field(spec: str, start: str = "cajon") -> Field:
-    """Acomodo fijo de una corrida real: "CCW W 1050 E/T2:R,S/T4:G,..." (sentido, cajón, w0, señales)."""
+    """Acomodo fijo: sentido, sección, w inicial y lista de señales."""
+    gap_mm, tail_mm = _twin_stall_dimensions()
+    side_mm = float(os.environ.get("TWIN_STALL_SIDE_MM") or STALL_SIDE_GAP_MM)
     direction, parking, w0, signs_txt = spec.split()
     park_w = float(w0)
     signs = []
@@ -515,11 +508,11 @@ def _layout_field(spec: str, start: str = "cajon") -> Field:
         x, y = section_to_world(sec, *SEATS[seat])
         signs.append(Sign(x, y, _G if c.upper().startswith("G") else _R, sec, seat))
     if start == "cajon":
-        sx, sy = stall_start_xy(parking, direction, park_w)
+        sx, sy = stall_start_xy(parking, direction, park_w, gap_mm=gap_mm, tail_mm=tail_mm, side_mm=side_mm)
     else:
         sx, sy = _start_of(parking)
     return Field(seed=0, direction=direction, single_section=parking, parking_section=parking, cards={},
-                 signs=signs, barriers=_barrier_corners(parking, park_w), start_x=sx, start_y=sy,
+                 signs=signs, barriers=_barrier_corners(parking, park_w, gap_mm=gap_mm), start_x=sx, start_y=sy,
                  start_heading=_heading(parking, direction), start_mode=start, parking_w=park_w)
 
 
