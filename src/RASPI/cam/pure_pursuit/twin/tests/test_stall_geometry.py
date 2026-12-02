@@ -11,7 +11,7 @@ from pure_pursuit import wro_field as field
     ("profile", "override_gap", "override_tail", "gap", "tail"),
     [
         (False, None, None, 264, 5),
-        (True, None, None, 291, 35),
+        (True, None, None, 284, 39),
         (True, "300", "40", 300, 40),
     ],
 )

@@ -391,10 +391,11 @@ def park_w_of(seed: int, park_pos, *, gap_mm: float = PARK_GAP_MM) -> float:
 
 
 def _twin_stall_dimensions() -> tuple[float, float]:
-    # Cajón medido con ToF longitudinales al arrancar (orillas257–261, 11-25).
+    # Hueco/cola con los que el ToF del gemelo lee tB 37 / tF 114.5 al arrancar, la mediana de las corridas
+    # reales 688-755 en loseta (12-02; con 291/35 daba tF 123 y con 270/35 tF 104).
     measured = os.environ.get("TWIN_PARK_REAL") == "1"
-    gap_mm = float(os.environ.get("TWIN_PARK_GAP_MM") or (291.0 if measured else PARK_GAP_MM))
-    tail_mm = float(os.environ.get("TWIN_STALL_TAIL_MM") or (35.0 if measured else STALL_TAIL_GAP_MM))
+    gap_mm = float(os.environ.get("TWIN_PARK_GAP_MM") or (284.0 if measured else PARK_GAP_MM))
+    tail_mm = float(os.environ.get("TWIN_STALL_TAIL_MM") or (39.0 if measured else STALL_TAIL_GAP_MM))
     return gap_mm, tail_mm
 
 
