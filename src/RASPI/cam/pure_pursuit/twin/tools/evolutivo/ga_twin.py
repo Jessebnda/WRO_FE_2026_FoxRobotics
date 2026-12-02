@@ -148,6 +148,7 @@ class Evaluador:
             if "TWIN_ORACULO" not in sim:
                 print("AVISO: este gemelo aún no tiene TWIN_ORACULO; se corre con cámara", file=sys.stderr)
             self.env["TWIN_ORACULO"] = "1"
+            self.base["SURPRISE_RULE"] = False   # shortcut: el oráculo no soporta sorpresas; los acomodos no traen ninguna
 
     def _carrera(self, valores: dict, caso: int, ruido: int) -> float:
         key = (json.dumps(valores, sort_keys=True), caso, ruido)
