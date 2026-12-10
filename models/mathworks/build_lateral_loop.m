@@ -160,8 +160,9 @@ add_block('simulink/Lookup Tables/n-D Lookup Table', [model '/Wheel to servo'], 
 add_block('simulink/Discontinuities/Backlash', [model '/Servo backlash'], 'Position', [140 40 180 80]);
 % Parameter name of the dead-band width is looked up, not hard-coded (differs by release).
 backlash = [model '/Servo backlash'];
-dialog = fieldnames(get_param(backlash, 'DialogParameters'));
-deadband = dialog(contains(dialog, 'Dead', 'IgnoreCase', true));
+objectParams = fieldnames(get_param(backlash, 'ObjectParameters'));
+deadband = objectParams(contains(objectParams, {'dead', 'band'}, 'IgnoreCase', true));
+assert(~isempty(deadband), 'Backlash dead-band parameter not found: %s', strjoin(string(objectParams), ' '));
 set_param(backlash, deadband{1}, 'BL');
 add_block('simulink/Continuous/Transfer Fcn', [model '/Servo lag'], 'Numerator', '1', 'Denominator', '[tauS 1]', ...
     'Position', [80 40 120 80]);
