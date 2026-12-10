@@ -14,9 +14,11 @@
 
 This README documents **the car that competes at the WRO 2026 International Final (v2)**. After winning the Mexico national final with v1 we rebuilt almost every subsystem: a shorter chassis, a new two-board PCB, an encoder motor, four ToF sensors, a BNO085 IMU, a Raspberry Pi 5, and a completely new obstacle-round strategy (a planned route followed with odometry instead of reactive steering), developed with a software-in-the-loop **digital twin**. v1 is kept as a separate, unchanged document so the iteration is visible.
 
-**Quick links:** [Videos](#videos) · [Rubric checklist](#how-this-document-follows-the-judging-rubric) · [**MATLAB & Simulink (MathWorks Modeling Award)**](#311-matlab-and-simulink--modeling-the-twins-physics) · [Engineering Journal](ENGINEERING_JOURNAL.md) · [Engineering log (decisions, incidents)](docs/engineering-log.md) · [Testing workflow](docs/testing.md) · [Releases](docs/releases.md) · [Schematics (PDF)](electrical/export/) · [CAD](models/v2/) · [Firmware](src/ESP32/PurePursuitCarrera/) · [Raspberry Pi code](src/RASPI/cam/pure_pursuit/)
+**Quick links:** [Videos](#videos) · [Rubric checklist](#how-this-document-follows-the-judging-rubric) · [**MATLAB & Simulink (MathWorks Modeling Award)**](#311-model-based-design-with-matlab--simulink) · [Engineering Journal](ENGINEERING_JOURNAL.md) · [Engineering log (decisions, incidents)](docs/engineering-log.md) · [Testing workflow](docs/testing.md) · [Releases](docs/releases.md) · [Schematics (PDF)](electrical/export/) · [CAD](models/v2/) · [Firmware](src/ESP32/PurePursuitCarrera/) · [Raspberry Pi code](src/RASPI/cam/pure_pursuit/)
 
-> 🧮 **MathWorks Modeling Award.** We used **MATLAB, Simulink, Simscape Electrical, Optimization Toolbox and System Identification Toolbox** to model the car's braking, motor and battery, and to verify our digital twin's physics block by block (twin ↔ Simulink error < 10⁻¹²). The models re-run on every push in GitHub Actions. Summary in [§3.11](#311-matlab-and-simulink--modeling-the-twins-physics); models and data in [`models/mathworks/`](models/mathworks/).
+> 🧮 **MathWorks Modeling Award.** We used **MATLAB, Simulink, Stateflow, Simscape Electrical, Optimization Toolbox, System Identification Toolbox and Computer Vision Toolbox** to model the car's braking, motor and battery, and to verify our digital twin's physics block by block (twin ↔ Simulink error < 10⁻¹²). The models re-run on every push in GitHub Actions. Summary in [§3.11](#311-model-based-design-with-matlab--simulink); models and data in [`models/mathworks/`](models/mathworks/).
+
+![braking](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-braking.yml/badge.svg) ![stateflow](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-stateflow.yml/badge.svg) ![control](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-control.yml/badge.svg) ![camera](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-camera.yml/badge.svg)
 
 ---
 
@@ -41,7 +43,7 @@ v1 at the national final (1st place): [Open Challenge](https://youtu.be/orP-BNSG
 - **Open round = ESP32 alone.** Heading hold on the BNO085 plus four ToF sensors: **12/12 corners in ~20–24 s** in both directions, 6/6 runs on 2026-11-21 ([§3.6](#36-open-challenge-esp32-only)).
 - **Mechanics.** 176 × 125 mm, N30 30:1 motor with a 1.25 : 1 spur stage (top ~1.5 m/s), Ackermann steering with a measured turning radius of 123–134 mm ([§1.2](#12-drivetrain--gear-ratio-chosen-from-measured-speed), [§1.3](#13-steering--ackermann-rack-and-pinion)).
 - **Built with a digital twin** that runs the real firmware and the real Pi code: **126/126** full simulated races without wall contact. On the real car: clean 12-corner route-mode races (runs 41 and 48) ([§3.9](#39-digital-twin--software-in-the-loop-simulator), [§3.10](#310-testing-tuning-and-validation)).
-- **Modeled in MATLAB and Simulink.** Simulink braking and plant-replay models, a Simscape Electrical battery/motor model and motor fits from our bench logs check the twin's physics; all re-run in CI ([§3.11](#311-matlab-and-simulink--modeling-the-twins-physics)).
+- **Modeled in MATLAB and Simulink.** Simulink braking and plant-replay models, a Simscape Electrical battery/motor model and motor fits from our bench logs check the twin's physics; all re-run in CI ([§3.11](#311-model-based-design-with-matlab--simulink)).
 - **Honest status:** parallel parking has ended fully inside the lot on the real car once (run 104); the parking rework of 2026-11-22/24 passes 96/96 random lots in the twin but is not yet confirmed as repeatable on the car ([§3.10](#310-testing-tuning-and-validation), [§6](#6-next-steps)).
 
 ## Table of Contents
@@ -51,7 +53,7 @@ v1 at the national final (1st place): [Open Challenge](https://youtu.be/orP-BNSG
 | 📸 | **[0 · Vehicle Overview](#0-vehicle-overview)**<br>_Photos of the car from every side_ | |
 | ⚙️ | **[1 · Mobility & Mechanical Design](#1-mobility-and-mechanical-design)**<br>_How it moves and turns_ | [Chassis](#11-chassis--shorter-car-battery-in-the-middle-pi-on-top) · [Drivetrain](#12-drivetrain--gear-ratio-chosen-from-measured-speed) · [Steering](#13-steering--ackermann-rack-and-pinion) · [Camera mount](#14-camera-mount) · [Assembly](#15-assembly-order-v2) · [Stability](#16-mechanical-stability) |
 | 🔋 | **[2 · Power & Sensors](#2-power-and-sensor-architecture)**<br>_Electronics, PCB and what the car senses_ | [Power tree](#21-power-tree) · [Power budget](#22-power-budget) · [PCB](#23-pcb-revb--two-stacked-boards) · [Sensors](#24-sensors--selection-placement-and-calibration) · [Raspberry Pi 5](#25-main-computer--raspberry-pi-5) |
-| 🧠 | **[3 · Software & Obstacle Strategy](#3-software-architecture-and-obstacle-strategy)**<br>_How it thinks and drives_ | [Two controllers](#31-two-controllers-one-link) · [Modules](#32-module-map) · [Data flow](#33-data-flow-and-timing-one-pi-cycle) · [State machine](#34-esp32-firmware-and-state-machine) · [Start](#35-start-procedure) · [Open round](#36-open-challenge-esp32-only) · [**Obstacle round**](#37-obstacle-management--route-mode) · [Edge cases](#38-edge-cases--what-can-go-wrong-on-the-field-and-what-the-car-does) · [Digital twin](#39-digital-twin--software-in-the-loop-simulator) · [Testing](#310-testing-tuning-and-validation) · [Dashboard](#pit-dashboard) · [**MATLAB & Simulink**](#311-matlab-and-simulink--modeling-the-twins-physics) |
+| 🧠 | **[3 · Software & Obstacle Strategy](#3-software-architecture-and-obstacle-strategy)**<br>_How it thinks and drives_ | [Two controllers](#31-two-controllers-one-link) · [Modules](#32-module-map) · [Data flow](#33-data-flow-and-timing-one-pi-cycle) · [State machine](#34-esp32-firmware-and-state-machine) · [Start](#35-start-procedure) · [Open round](#36-open-challenge-esp32-only) · [**Obstacle round**](#37-obstacle-management--route-mode) · [Edge cases](#38-edge-cases--what-can-go-wrong-on-the-field-and-what-the-car-does) · [Digital twin](#39-digital-twin--software-in-the-loop-simulator) · [Testing](#310-testing-tuning-and-validation) · [Dashboard](#pit-dashboard) · [**MATLAB & Simulink**](#311-model-based-design-with-matlab--simulink) |
 | 🧩 | **[4 · Engineering Decisions](#4-systems-thinking-and-engineering-decisions)**<br>_Why we built it this way_ | [Constraints](#41-the-challenge-our-goals-and-the-design-constraints) · [v1 → v2](#42-from-v1-to-v2--what-the-national-final-taught-us) · [Subsystems](#43-how-the-subsystems-constrain-each-other) · [Trade-offs](#44-trade-offs--we-chose-x-instead-of-y-because) · [Risks](#45-risks-failure-modes-and-mitigations) · [Timeline](#46-iteration-timeline) |
 | 🛠️ | **[5 · Reproduce It](#5-reproducibility-and-github-quality)**<br>_Build, flash, calibrate and run your own_ | [Build](#51-build-the-car) · [ESP32 firmware](#52-esp32-firmware) · [Pi software](#53-raspberry-pi-5-software) · [Venue calibration](#54-calibration-at-a-new-venue--20-minutes) · [Run](#55-run) · [Twin on PC](#56-run-the-digital-twin-pc) · [Our results](#57-reproduce-our-results) · [Repo structure](#58-repository-structure) · [Versions](#59-versioning-releases-and-commit-history) |
 | 🚀 | **[6 · Next Steps](#6-next-steps)** | |
@@ -133,7 +135,7 @@ Sections **1 to 5 follow the five criteria of the WRO 2026 Future Engineers docu
 | Versioning / release notes | [§5.9](#59-versioning-releases-and-commit-history), [`docs/releases.md`](docs/releases.md) |
 | README ≥ 5000 characters | This document |
 
-**MathWorks Modeling Award → [§3.11](#311-matlab-and-simulink--modeling-the-twins-physics)** (models and full write-up in [`models/mathworks/`](models/mathworks/))
+**MathWorks Modeling Award → [§3.11](#311-model-based-design-with-matlab--simulink)** (models and full write-up in [`models/mathworks/`](models/mathworks/))
 
 | The award rubric asks for | Where we answer it |
 |---|---|
@@ -142,6 +144,7 @@ Sections **1 to 5 follow the five criteria of the WRO 2026 Future Engineers docu
 | Test and verification (plots, metrics, iteration) | [§3.11.3](#3113-testing-verification-and-what-went-back-to-the-car): bench vs. model, twin ↔ Simulink parity in CI, paired battery races |
 | Link to the Simulink models and code | [`fox_n30_braking.slx`](models/mathworks/evidence/fox_n30_braking.slx), [`fox_twin_replay.slx`](models/mathworks/evidence/fox_twin_replay.slx), generators in [`models/mathworks/`](models/mathworks/), [CI workflow](.github/workflows/mathworks-braking.yml) |
 | Lessons learned and product feedback | [§3.11.4](#3114-what-we-learned-and-feedback-on-the-tools) |
+| Models re-run in CI (one workflow per model family) | ![braking](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-braking.yml/badge.svg) ![stateflow](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-stateflow.yml/badge.svg) ![control](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-control.yml/badge.svg) ![camera](https://github.com/Nakashima26/WRO_FE_2026_FoxRobotics/actions/workflows/mathworks-camera.yml/badge.svg) |
 
 </details>
 
@@ -907,7 +910,9 @@ Each row is a situation we either met on the track or found in the twin. The las
 
 ## 3.9 Digital Twin — software-in-the-loop simulator
 
-The twin is also where our **MATLAB and Simulink** models come from: Simulink re-runs the twin's vehicle physics and sensor geometry block by block, and Simscape adds the battery and motor electrics. See [§3.11](#311-matlab-and-simulink--modeling-the-twins-physics).
+The twin is also where our **MATLAB and Simulink** models come from: Simulink re-runs the twin's vehicle physics and sensor geometry block by block, and Simscape adds the battery and motor electrics. See [§3.11](#311-model-based-design-with-matlab--simulink).
+
+The twin's vehicle physics run the same C kernel, [`twin_vehicle.c`](src/RASPI/cam/pure_pursuit/native/src/twin_vehicle.c), that we verified against Simulink with a parity error of 6.8 × 10⁻¹³. The twin also runs the real Raspberry Pi code and the ESP32 firmware in closed loop, so the physics and the controllers are tested together.
 
 ### 3.9.1 Why we built it
 
@@ -1116,9 +1121,21 @@ Runs 143–148 (2026-11-21): started with the Pi button (the Pi sends `READY` ov
 - **Twin parking** is the least realistic part of the simulator; parking constants are confirmed on the car.
 
 
-## 3.11 MATLAB and Simulink — modeling the twin's physics
+## 3.11 Model-Based Design with MATLAB & Simulink
 
 > **In short:** our digital twin runs the real Pi and ESP32 code, so every race-tuning decision rests on its vehicle physics. We used **Simulink** to rebuild those physics as inspectable block models and check them against the bench and against the twin itself, **Simscape Electrical** to model battery sag, and **Optimization** / **System Identification Toolbox** to re-fit the motors from our logs. All models are generated by scripts and re-run on every push by **GitHub Actions** (MATLAB R2025b). Everything is in [`models/mathworks/`](models/mathworks/) ([full write-up](models/mathworks/README.md)).
+
+**Simulink at a glance**
+
+| Model | Question it answers | Validated against real data | What it changed / confirmed on the car |
+|---|---|---|---|
+| **N30 braking** ([`fox_n30_braking.slx`](models/mathworks/evidence/fox_n30_braking.slx)) | How far before a curve must the N30 start slowing down? | Yes: bench coast and brake runs; one coast run held out (−6.8 % distance) | Confirmed the speed profile should slow down before each curve; at high speed the car slows with the speed loop, not a short brake |
+| **Twin plant parity** (MEX of [`twin_vehicle.c`](src/RASPI/cam/pure_pursuit/native/src/twin_vehicle.c)) | Does the twin's C vehicle kernel do what the documented model says? | No: checked against the twin's own export (simulation) | Max state error 6.8 × 10⁻¹³ and identical encoder counts; confirms the twin's physics, not the car |
+| **Motor fits** ([`fit_n30_dynamics.m`](models/mathworks/fit_n30_dynamics.m), [`identify_n20_dynamics.m`](models/mathworks/identify_n20_dynamics.m)) | Which motor model predicts held-out bench runs? | Yes: 3 N30 bench runs (2 held out); N20 held-out steps | Kept the twin's current N30 calibration and the simpler N20 model |
+| **Stateflow race state** ([`STATEFLOW.md`](models/mathworks/STATEFLOW.md)) | Does the race state the car reports follow its logged transitions? | Yes: 66 real runs | 97.98 % agreement over 23,214 samples; the turn state never exits in 6 logged runs, still open |
+| **Speed loop, 40 vs 8 ms** ([`CONTROL_LOOPS.md`](models/mathworks/CONTROL_LOOPS.md), part A) | Does the speed loop's sample time matter? | Yes: 142 real events | Confirms the 40 ms loop in the logs; 8 ms changes simulated rise by 0–12 ms and overshoot by 0–4 points, a second-order effect |
+| **Lateral loop with servo backlash** (CONTROL_LOOPS.md, part B) | What limits steering on straights, and how does look-ahead change it? | Partly: 41 real straight windows (amplitude; frequency is coarse) | 15-unit backlash gives an 8–47 mm steady oscillation in the model; real straights show 18 units median amplitude (model 12) |
+| **Camera calibration check** ([`CAMERA_CHECK.md`](models/mathworks/CAMERA_CHECK.md)) | Is the BEV calibration still valid after the camera was re-mounted? | Yes: one photo of a 23.0 mm board on the floor | H pose 75.06 mm / 25.47° / 0.45°; BEV square 23.15 vs 23 mm; calibration holds, no recalibration on this evidence |
 
 ### 3.11.1 The problem and why we used MATLAB and Simulink
 
@@ -1137,12 +1154,16 @@ flowchart LR
   subgraph CAR["Real car"]
     BENCH["Bench and track logs<br/>encoder speed, stop distance,<br/>PWM steps"]
     FW["ESP32 firmware +<br/>Pi software"]
+    CAM["Floor photo<br/>camera check"]
   end
   subgraph MW["MATLAB / Simulink — re-run by GitHub Actions on every push"]
     FIT["Motor fits<br/>Optimization Tbx (N30)<br/>System Identification Tbx (N20)"]
     BRK["Braking model<br/>Simulink"]
     ELEC["Pack + motor electrics<br/>Simscape Electrical"]
     REP["Twin plant replay<br/>Simulink + C MEX, 1 ms"]
+    SF["Race state chart<br/>Stateflow"]
+    CL["Speed and steering loops<br/>Simulink"]
+    CC["Camera check<br/>Computer Vision Toolbox"]
   end
   subgraph TWIN["Digital twin, §3.9"]
     PHY["Vehicle physics<br/>+ sensor models"]
@@ -1157,6 +1178,11 @@ flowchart LR
   PHY --> BEN
   BEN -- "accepted changes only" --> FW
   FW -- "new runs" --> BENCH
+  BENCH --> CL
+  FW -- "reported state" --> SF
+  CAM --> CC
+  CL -- "checks servo backlash" --> PHY
+  CC -- "checks camera pose" --> PHY
 ```
 
 | MathWorks product | What we used it for | Why this tool |
@@ -1165,6 +1191,8 @@ flowchart LR
 | **Simscape** + **Simscape Electrical** | Pack (open-circuit voltage + internal resistance) driving an averaged H-bridge motor with back-EMF and armature inductance ([`averaged_drive.ssc`](models/mathworks/+foxdrive/averaged_drive.ssc)) | Physical-network modeling: the voltage–current coupling comes from the circuit, not from a hand-written guess |
 | **Optimization Toolbox** (`lsqnonlin`) | Bounded fit of the N30 speed model (gain, intercept, time constant, delay) | Parameters with physical bounds, validated on runs left out of the fit |
 | **System Identification Toolbox** (`procest`) | First-order N20 models with and without delay, from timestamped step logs | Compare model structures on held-out data |
+| **Stateflow** | Race state chart, replayed against 66 real runs ([`fox_race_states.slx`](models/mathworks/evidence/fox_race_states.slx)) | Modes and transition guards are explicit, so each transition can be compared with the logged state |
+| **Computer Vision Toolbox** | Checkerboard detection and homography check of the BEV camera ([`verify_camera_calibration.m`](models/mathworks/verify_camera_calibration.m)) | Corner detection and pose from a homography, re-run in CI |
 | **MATLAB + GitHub Actions** (`matlab-actions`) | Every model is built from a script and re-run in CI ([workflow](.github/workflows/mathworks-braking.yml)) | Judges and teammates can reproduce the results without a local license |
 
 ### 3.11.2 The models
@@ -1224,6 +1252,46 @@ The [MATLAB replay viewer](models/mathworks/view_twin_replay.m) also provides a 
 1. **MATLAB Online cannot build a C MEX.** Our plant block runs the twin's C kernel; in MATLAB Online the braking model ran, but the replay needed a MEX compiled in CI. A way to build and bundle native code from MATLAB Online would make models like ours easy to share with judges.
 2. **CI with `matlab-actions` was the best part.** Batch licensing on a public repository let every push re-run the models and upload the figures as artifacts, with no local license.
 3. **Python ↔ Simulink round trip.** Our reference runs come from Python; a lighter path to stream Python data into a Simulink test harness (and back) would save the JSON/CSV glue we wrote ([`export_twin_case.py`](models/mathworks/export_twin_case.py)).
+
+### 3.11.5 Stateflow: race state machine
+
+The ESP32 reports its race state in every ACK. We rebuilt it as a five-state Stateflow chart (start, follow, cruise, turn and park), with transition guards that use only signals in the log: turns completed, maneuver phase, parking phase and front distance. The chart checks the logs; it does not control the car.
+
+- The chart is replayed in CI against **66 real runs (23,214 logged samples)**. Each run is held as a zero-order hold, and the chart state is compared with the state the car reported.
+- Result: **97.98 % agreement** overall. The median run is 98.97 %, and 11 of 66 runs are below 98.5 %.
+- Known gaps: the start state lasts about 2 s in most runs but about 6 s in some, where the lateral ToF readings do not change. The cruise entry depends on counters that are not logged, so only part of those samples is reproduced. Two firmware states never appear in the logs and are not modeled.
+- Open: in 6 runs the turn state never exits in the logs, so the chart's exit guard is not yet trusted.
+
+<p align="center"><img src="models/mathworks/evidence/stateflow_timeline.png" width="90%" alt="Stateflow chart state against the state reported by the car over one real run"></p>
+
+*One real run: chart state against the reported state (99.8 % agreement).* Full write-up: [`STATEFLOW.md`](models/mathworks/STATEFLOW.md).
+
+### 3.11.6 Control loops: speed and steering
+
+- **Speed loop.** A discrete PI with feed-forward, run at 40 ms and at 8 ms sample times, on a first-order N30 plant with a 50 ms delay. It is checked against 142 real PWM steps on straights.
+- Real 10–90 % rise time is 0.43 s (median); the model gives 0.172 s at 40 ms and 0.153 s at 8 ms. Overshoot is 11.2 % real and 20.3 % in the model, so the model overshoots more than the real traces.
+- Sample time is a second-order effect here: the 50 ms delay and 255 ms time constant dominate.
+- **Steering.** Pure pursuit on a kinematic bicycle with servo backlash and servo lag. With zero backlash every case converges. With 15 units of backlash none converges, and the steady oscillation is 8–47 mm, growing with look-ahead and speed.
+- Real straights show 18 servo units of median amplitude, against 12 in the model at the nearest grid point. The frequency does not match (1.34 Hz real, 0.38 Hz model).
+- Open: the model predicts laps 2–3 to be worse than lap 1, which the real laps do not show.
+
+<p align="center"><img src="models/mathworks/evidence/speed_loop_40_vs_8ms.png" width="48%" alt="Simulated speed loop step response at 40 ms and 8 ms against the real trace"> <img src="models/mathworks/evidence/lateral_lookahead_map.png" width="48%" alt="Steering oscillation amplitude against look-ahead and speed, with servo backlash"></p>
+
+Full write-up: [`CONTROL_LOOPS.md`](models/mathworks/CONTROL_LOOPS.md).
+
+### 3.11.7 Camera check: BEV calibration
+
+**Question.** Is the bird's-eye-view (BEV) calibration still right after the camera was re-mounted?
+
+- **Pose.** The stored homography is decomposed into camera height, tilt and roll.
+- **Scale.** The nearest-neighbour spacing of detected checkerboard corners on a floor photo is compared with the measured 23.0 mm square size.
+- **Result.** Camera height 75.06 mm (calibrated 75.1 mm), tilt 25.47°, roll 0.45°. BEV spacing 23.15 mm against 23.0 mm (+0.64 %).
+- **Assertions in CI (all pass):** height 75 ± 5 mm, tilt 25.5 ± 2°, |roll| < 2°, at least 20 corners, BEV spacing within ±5 %.
+- **Limits.** One photo, floor only. It does not measure position error at 0.3 to 1.5 m, and it has no far corners.
+
+<p align="center"><img src="models/mathworks/evidence/camera_check.png" width="90%" alt="Detected checkerboard corners and BEV spacing for the camera check"></p>
+
+Full write-up: [`CAMERA_CHECK.md`](models/mathworks/CAMERA_CHECK.md).
 
 ---
 

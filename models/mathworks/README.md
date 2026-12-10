@@ -162,6 +162,6 @@ Each arm writes a JSON metrics summary and CSV with pose, PWM, speed, pack volta
 
 ## Summary for the MathWorks Modeling Award
 
-The judge-facing summary (problem, products used and why, models, verification, lessons and product feedback) is [§3.11 of the main README](../../README.md#311-matlab-and-simulink--modeling-the-twins-physics). This page holds the full details and reproduction steps.
+The judge-facing summary (problem, products used and why, models, verification, lessons and product feedback) is [§3.11 of the main README](../../README.md#311-model-based-design-with-matlab--simulink). This page holds the full details and reproduction steps.
 
 [Official award announcement](https://wro-association.org/mathworks-modeling-award-returns-to-wro-2026/) · [2026 rubric](https://wro-association.org/wp-content/uploads/MathWorks-Modeling-Award-Scoring-Rubric_20260312.pdf)
