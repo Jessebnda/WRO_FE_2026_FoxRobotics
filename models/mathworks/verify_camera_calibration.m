@@ -158,12 +158,18 @@ opts = {{}, {'PartialDetections', false}, {'HighDistortion', true}, ...
     {'MinCornerMetric', 0.05, 'PartialDetections', false}, ...
     {'MinCornerMetric', 0.05, 'HighDistortion', true, 'PartialDetections', false}, ...
     {'MinCornerMetric', 0.02, 'HighDistortion', true, 'PartialDetections', false}};
-for k = 1:numel(opts)
-    [imgPts, boardSize] = detectCheckerboardPoints(I, opts{k}{:});
-    fprintf('%s: option %d -> %d points, boardSize [%s], finite %d\n', ...
-        imgFile, k, size(imgPts, 1), num2str(boardSize), all(isfinite(imgPts(:))));
-    if isequal(boardSize, [7 10]) && size(imgPts, 1) == 54 && all(isfinite(imgPts(:)))
-        return;
+% The dim photo is also tried with its luminance stretched to [0 1]
+g = double(mean(I, 3));
+g = (g - min(g(:))) / (max(g(:)) - min(g(:)));
+inputs = {I, g};
+for j = 1:numel(inputs)
+    for k = 1:numel(opts)
+        [imgPts, boardSize] = detectCheckerboardPoints(inputs{j}, opts{k}{:});
+        fprintf('%s: input %d option %d -> %d points, boardSize [%s], finite %d\n', ...
+            imgFile, j, k, size(imgPts, 1), num2str(boardSize), all(isfinite(imgPts(:))));
+        if isequal(boardSize, [7 10]) && size(imgPts, 1) == 54 && all(isfinite(imgPts(:)))
+            return;
+        end
     end
 end
 error('Full 10x7-square board not detected in %s', imgFile);
