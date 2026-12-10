@@ -1,0 +1,38 @@
+name: Stateflow race state chart
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'models/mathworks/**'
+      - '.github/workflows/mathworks-stateflow.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  stateflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2025b
+          products: Simulink Stateflow
+      - uses: matlab-actions/run-command@v3
+        with:
+          command: >-
+            addpath('models/mathworks');
+            build_race_stateflow(fullfile(pwd,'mathworks-output'));
+            run_stateflow_replay(fullfile(pwd,'mathworks-output','fox_race_states.slx'), ...
+              fullfile(pwd,'models','mathworks','evidence'));
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fox-stateflow-race
+          path: |
+            mathworks-output/
+            models/mathworks/evidence/stateflow_agreement.csv
+            models/mathworks/evidence/stateflow_timeline.png
+          if-no-files-found: error
