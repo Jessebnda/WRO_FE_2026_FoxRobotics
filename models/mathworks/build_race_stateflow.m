@@ -29,6 +29,7 @@ for k = 1:numel(inputs)
     d = Stateflow.Data(chart);
     d.Name = inputs{k};
     d.Scope = 'Input';
+    d.Props.Array.Size = '1';
 end
 out = Stateflow.Data(chart);
 out.Name = 'state_id';
@@ -69,7 +70,8 @@ addTransition(chart, st{4}, st{2}, '[fase < 0]', 2);
 % Wire the Simulink inputs and the state output to the chart block.
 for k = 1:numel(inputs)
     add_block('simulink/Sources/In1', [model '/' inputs{k}]);
-    set_param([model '/' inputs{k}], 'PortDimensions', '1', 'OutDataTypeStr', 'double');
+    set_param([model '/' inputs{k}], 'Port', num2str(k), 'PortDimensions', '1', ...
+        'OutDataTypeStr', 'double');
     add_line(model, [inputs{k} '/1'], ['RaceStates/' num2str(k)]);
 end
 add_block('simulink/Sinks/Out1', [model '/state_id']);
