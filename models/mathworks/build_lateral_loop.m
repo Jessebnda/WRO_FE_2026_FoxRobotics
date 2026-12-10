@@ -86,7 +86,8 @@ disp(summary);
 
 % Heatmap of the measured-backlash sweep, with the L = 0.64 s x v line and the current settings.
 withBL = sweep(sweep.backlash_units == p.BL, :);
-amp = reshape(withBL.y_amp_mm, numel(vList), numel(LList));  % v varies fastest: rows = speed, columns = L
+worst = max(withBL.y_amp_mm, abs(withBL.y_final_mm));   % oscillation amplitude, or the offset kept by a stall
+amp = reshape(worst, numel(vList), numel(LList));  % v varies fastest: rows = speed, columns = L
 stalled = reshape(withBL.y_amp_mm < 1 & abs(withBL.y_final_mm) >= 2, numel(vList), numel(LList));
 fig = figure('Visible', 'off', 'Color', 'white', 'Position', [100 100 760 520]);
 figCleanup = onCleanup(@() close(fig)); %#ok<NASGU>
@@ -94,15 +95,15 @@ ax = axes(fig);
 imagesc(ax, LList, vList, amp);
 set(ax, 'YDir', 'normal');
 hold(ax, 'on');
-plot(ax, 0.64 * vList, vList, 'w--', 'LineWidth', 2, 'DisplayName', 'L = 0.64 s x v');
+plot(ax, 0.64 * vList, vList, 'w--', 'LineWidth', 2);
 [sv, sL] = find(stalled);
-plot(ax, LList(sL), vList(sv), 'rx', 'MarkerSize', 12, 'LineWidth', 2, 'DisplayName', 'stall: offset kept in the gap');
-plot(ax, 200, 1000, 'wo', 'MarkerFaceColor', 'w', 'DisplayName', 'lap 1: L 200 at 1000 mm/s');
-plot(ax, [340 450], [1000 1000], 'w-', 'LineWidth', 3, 'DisplayName', 'laps 2-3: L 340-450');
-xlabel(ax, 'Look-ahead L (mm)'); ylabel(ax, 'Speed v (mm/s)');
-title(ax, 'Steady lateral oscillation after 50 mm offset (mm), measured backlash');
+plot(ax, LList(sL), vList(sv), 'rx', 'MarkerSize', 12, 'LineWidth', 2);
+plot(ax, 200, 1000, 'wo', 'MarkerFaceColor', 'w');
+plot(ax, [340 450], [1000 1000], 'w-', 'LineWidth', 3);
+xlabel(ax, 'Look-ahead L (mm)   [white dashed: L = 0.64 s x v; dot: lap 1 L 200 at 1000; bar: laps 2-3 L 340-450; x: stall]');
+ylabel(ax, 'Speed v (mm/s)');
+title(ax, 'Worst lateral error after a 50 mm offset (mm), measured backlash');
 colorbar(ax); colormap(ax, parula);
-legend(ax, 'Location', 'southoutside', 'Orientation', 'horizontal');
 exportgraphics(ax, fullfile(outputDir, 'lateral_lookahead_map.png'), 'Resolution', 150);
 end
 
