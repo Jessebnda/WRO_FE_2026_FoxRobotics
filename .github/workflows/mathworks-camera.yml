@@ -1,0 +1,33 @@
+name: Camera calibration check (MATLAB)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'models/mathworks/**'
+      - '.github/workflows/mathworks-camera.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  camera-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matlab-actions/setup-matlab@v3
+        with:
+          release: R2025b
+          products: Computer_Vision_Toolbox
+      - uses: matlab-actions/run-command@v3
+        with:
+          command: >-
+            addpath('models/mathworks');
+            verify_camera_calibration(fullfile(pwd,'models','mathworks','data','camera'), fullfile(pwd,'mathworks-camera-output'));
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fox-camera-check
+          path: mathworks-camera-output/
+          if-no-files-found: error
