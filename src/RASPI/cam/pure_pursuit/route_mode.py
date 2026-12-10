@@ -167,6 +167,7 @@ def _route_params():
         soft_clear_mm=float(getattr(C, "ROUTE_SOFT_CLEAR_MM", 140.0)),
         w_clear=float(getattr(C, "ROUTE_W_CLEAR", 8.0)),
         corner_exit_clear_mm=float(getattr(C, "ROUTE_CORNER_EXIT_CLEAR_MM", 0.0)),
+        corner_exit_balance_outside=bool(getattr(C, "ROUTE_CORNER_EXIT_BALANCE_OUTSIDE", False)),
         corner_exit_inside_extra_mm=float(getattr(C, "ROUTE_CORNER_EXIT_INSIDE_EXTRA_MM", 0.0)),
         time_cost=bool(getattr(C, "ROUTE_TIME_COST", False)),
         # ROUTE_PLAN_VMIN_PWM: piso de velocidad que ve la DP (con BASE_PWM=255 el costo de tiempo no distingue curvas).

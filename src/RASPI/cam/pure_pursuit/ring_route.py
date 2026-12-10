@@ -89,6 +89,7 @@ class RouteParams:
     view_half_deg: float = 40.0
     step_mm: float = 10.0           # muestreo de la ruta final
     corner_exit_clear_mm: float = 0.0  # reserva blanda ante señales al salir de curva
+    corner_exit_balance_outside: bool = False
     corner_exit_inside_extra_mm: float = 0.0  # reserva adicional si se pasa hacia la isla
     sign_extra_mm: float = 0.0      # holgura extra solo blanda (castigo) contra señales; la dura sigue en hard_clear_mm
     l1_island_mm: float = 0.0       # vuelta 1 (hay asientos sin ver): castigo blando en las rectas a d < esto de la isla; 0 = apagado
@@ -464,14 +465,26 @@ def _plan(direction: str, seats: dict, parking: str | None = None,
             centers.append(section_to_world(sname, *SEATS[seat]))
     exit_signs = {}
     if prm.corner_exit_clear_mm > 0.0:
+        section_colors = {}
+        section_columns = {}
+        if prm.corner_exit_balance_outside:
+            for (sname, seat), color in seats.items():
+                if seat in SEATS:
+                    section_colors.setdefault(sname, set()).add(color)
+                    section_columns.setdefault(sname, set()).add(SEATS[seat][1])
         for sname, seat in set(seats).union(unknown or ()):
             if sname not in order or seat not in SEATS:
                 continue
             xy = section_to_world(sname, *SEATS[seat])
-            along, _ = secs[order.index(sname)].frame(*xy)
+            along, lateral = secs[order.index(sname)].frame(*xy)
             if 1000.0 <= along <= 1500.0:
                 color = seats.get((sname, seat))
                 inside = color is not None and (color == "Red") == (direction == "CW")
+                if (prm.corner_exit_balance_outside and color is not None and not inside
+                        and lateral > (OUTER_HALF_MM - INNER_HALF_MM) / 2.0
+                        and len(section_colors[sname]) == 1
+                        and (seat == "X2" or len(section_columns[sname]) >= 2)):
+                    continue
                 exit_signs[xy] = prm.corner_exit_clear_mm + (prm.corner_exit_inside_extra_mm if inside else 0.0)
     exit_clear = np.full_like(clear, np.inf) if exit_signs else None
     sign_pen = np.full_like(clear, np.inf) if prm.sign_extra_mm > 0.0 else None

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import math
 
 import numpy as np
@@ -36,6 +37,38 @@ def test_margen_blando_solo_con_mapa_completo():
     from pure_pursuit.route_mode import _prm_for
     assert _prm_for([]).soft_clear_mm == 100.0
     assert _prm_for([("N", "T1")]).soft_clear_mm == 140.0
+
+
+@pytest.mark.parametrize("direction,outside_color", [("CCW", "Red"), ("CW", "Green")])
+def test_salida_equilibra_holguras_del_paso_exterior(direction, outside_color):
+    parking = "W" if direction == "CCW" else "E"
+    seats = {("N", "X2"): outside_color}
+    params = RR.RouteParams(corner_exit_clear_mm=86.4)
+    base = RR.plan(direction, seats, parking, park_w=1000, prm=params)
+    centered = RR.plan(direction, seats, parking, park_w=1000,
+                       prm=replace(params, corner_exit_balance_outside=True))
+    assert centered.report["feasible"]
+    assert centered.report["wall_mm"] > base.report["wall_mm"]
+    assert centered.report["sign_mm"] >= params.hard_clear_mm
+    assert abs(centered.report["wall_mm"] - centered.report["sign_mm"]) < abs(
+        base.report["wall_mm"] - base.report["sign_mm"]
+    )
+
+
+@pytest.mark.parametrize("seats,unknown", [
+    ({("N", "T1"): "Red"}, []),
+    ({("N", "T3"): "Red"}, []),
+    ({("N", "T3"): "Red", ("N", "T2"): "Green"}, []),
+    ({("N", "X2"): "Green"}, []),
+    ({}, [("N", "X2")]),
+])
+def test_salida_conserva_reserva_en_otras_geometrias(seats, unknown):
+    params = RR.RouteParams(corner_exit_clear_mm=86.4)
+    base = RR.plan("CCW", seats, "W", park_w=1000, prm=params, unknown=unknown)
+    candidate = RR.plan("CCW", seats, "W", park_w=1000, unknown=unknown,
+                        prm=replace(params, corner_exit_balance_outside=True))
+    np.testing.assert_array_equal(base.x, candidate.x)
+    np.testing.assert_array_equal(base.y, candidate.y)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 9, 14, 3170839])
