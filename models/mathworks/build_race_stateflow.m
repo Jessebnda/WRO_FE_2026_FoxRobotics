@@ -35,16 +35,16 @@ out.Name = 'state_id';
 out.Scope = 'Output';
 
 names = {'INICIO', 'SIGUIENDO', 'CRUCERO', 'GIRANDO', 'ESTACIONANDO'};
-st = gobjects(1, numel(names));
+st = cell(1, numel(names));
 for k = 1:numel(names)
-    st(k) = Stateflow.State(chart);
-    st(k).Name = names{k};
-    st(k).Position = [60 + 230 * mod(k - 1, 3), 80 + 150 * floor((k - 1) / 3), 170, 70];
+    st{k} = Stateflow.State(chart);
+    st{k}.Name = names{k};
+    st{k}.Position = [60 + 230 * mod(k - 1, 3), 80 + 150 * floor((k - 1) / 3), 170, 70];
 end
 
 % Default transition into INICIO (the car arms in INICIO after power-up).
 dflt = Stateflow.Transition(chart);
-dflt.Destination = st(1);
+dflt.Destination = st{1};
 dflt.DestinationOClock = 0;
 
 % Guards copy the top-level firmware conditions that the ACK exposes:
@@ -54,17 +54,17 @@ dflt.DestinationOClock = 0;
 %   C entry: last turn with the front wall closer than 12 cm
 %   C exit : front wall farther than 52 cm
 %   GIRANDO returns to SIGUIENDO when fase < 0
-addTransition(chart, st(1), st(5), '[pkf >= 0]', 1);
-addTransition(chart, st(1), st(4), '[fase >= 0]', 2);
-addTransition(chart, st(1), st(2), 'after(2,sec)', 3);
-addTransition(chart, st(2), st(5), '[pkf >= 0]', 1);
-addTransition(chart, st(2), st(4), '[fase >= 0]', 2);
-addTransition(chart, st(2), st(3), '[tc == tpr && dF < 12]', 3);
-addTransition(chart, st(3), st(5), '[pkf >= 0]', 1);
-addTransition(chart, st(3), st(4), '[fase >= 0]', 2);
-addTransition(chart, st(3), st(2), '[dF >= 52]', 3);
-addTransition(chart, st(4), st(5), '[pkf >= 0]', 1);
-addTransition(chart, st(4), st(2), '[fase < 0]', 2);
+addTransition(chart, st{1}, st{5}, '[pkf >= 0]', 1);
+addTransition(chart, st{1}, st{4}, '[fase >= 0]', 2);
+addTransition(chart, st{1}, st{2}, 'after(2,sec)', 3);
+addTransition(chart, st{2}, st{5}, '[pkf >= 0]', 1);
+addTransition(chart, st{2}, st{4}, '[fase >= 0]', 2);
+addTransition(chart, st{2}, st{3}, '[tc == tpr && dF < 12]', 3);
+addTransition(chart, st{3}, st{5}, '[pkf >= 0]', 1);
+addTransition(chart, st{3}, st{4}, '[fase >= 0]', 2);
+addTransition(chart, st{3}, st{2}, '[dF >= 52]', 3);
+addTransition(chart, st{4}, st{5}, '[pkf >= 0]', 1);
+addTransition(chart, st{4}, st{2}, '[fase < 0]', 2);
 
 % Wire the Simulink inputs and the state output to the chart block.
 for k = 1:numel(inputs)
