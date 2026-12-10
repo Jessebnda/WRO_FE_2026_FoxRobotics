@@ -29,8 +29,8 @@ imageSize = [480 640];
 squareMM = 23.0;
 intr = cameraIntrinsics([K0(1,1) K0(2,2)], [K0(1,3) K0(2,3)] + 1, imageSize);
 
-% Pose implied by the stored homography, from G = K * [r1 r2 t] (floor plane z = 0)
-res.H = poseFromHomography(G, K0);
+% Pose implied by the stored homography: inv(G) = K * [r1 r2 t] (floor plane z = 0)
+res.H = poseFromHomography(inv(G), K0);
 
 names = {'piso2', 'piso1'};
 rows = struct('image', {}, 'height_mm', {}, 'tilt_deg', {}, 'roll_deg', {}, ...
@@ -105,8 +105,8 @@ end
 
 
 function p = poseFromHomography(G, K0)
-% Camera pose from floor-to-image homography G = K0 * [r1 r2 t] (column convention)
-M = K0 \ G;
+% Camera pose from floor-to-image homography Hf = K0 * [r1 r2 t] (column convention)
+M = K0 \ Hf;
 n = (norm(M(:,1)) + norm(M(:,2))) / 2;
 if M(3,3) < 0
     n = -n;                      % floor origin must be in front of the camera
@@ -128,11 +128,7 @@ function r = analyzeBoard(imgFile, intr, G, squareMM)
 % Board pose from the photo (MATLAB extrinsics) and BEV fit of the detected corners
 I = imread(imgFile);
 [imgPts, boardSize] = detectBoard(I, imgFile);   % 1-based pixel centres, NaN if not seen
-worldPts = generateCheckerboardPoints(boardSize, squareMM);   % Nx2 mm on the board plane
-assert(size(imgPts, 1) == size(worldPts, 1), 'Corner count mismatch in %s', imgFile);
-ok = all(isfinite(imgPts), 2);
-imgPts = imgPts(ok, :);
-worldPts = worldPts(ok, :);
+[imgPts, worldPts] = alignCorners(imgPts, boardSize, squareMM, intr, imgFile);
 assert(size(imgPts, 1) >= 20, 'Only %d usable corners in %s', size(imgPts, 1), imgFile);
 fprintf('%s: %d corners used for pose and BEV fit\n', imgFile, size(imgPts, 1));
 
@@ -153,6 +149,48 @@ r.fitted = r.s * worldPts * r.Rm + r.tv;
 r.scalePct = (r.s - 1) * 100;
 r.residMM = sqrt(mean(sum((r.fitted - floorDet).^2, 2)));
 r.floorDet = floorDet;
+end
+
+
+function [imgPts, worldPts] = alignCorners(imgPts, boardSize, squareMM, intr, imgFile)
+% The partial detection is a window of the full 9x6-corner board, and its offset
+% and order are not reported. Try each window offset and order, keep the one
+% that reprojects best, and return only the finite corners.
+fullPts = generateCheckerboardPoints([7 10], squareMM);   % 6x9 corners, x fastest
+idx = reshape(1:size(fullPts, 1), 9, 6).';                % row-major index grid
+nr = boardSize(1) - 1;
+nc = boardSize(2) - 1;
+ok = all(isfinite(imgPts), 2);
+best = inf;
+for ro = 0:size(idx, 1) - nr
+    for co = 0:size(idx, 2) - nc
+        win = idx(ro+1:ro+nr, co+1:co+nc);
+        ids0 = win.';
+        ids0 = ids0(:);                                   % row-major list of the window
+        for rev = [false true]
+            ids = ids0;
+            if rev
+                ids = flipud(ids);
+            end
+            try
+                [R, t] = extrinsics(imgPts(ok, :), fullPts(ids(ok), :), intr);
+                W = fullPts(ids(ok), :);
+                rp = worldToImage(intr, R, t, [W zeros(size(W, 1), 1)]);
+                rms = sqrt(mean(sum((rp - imgPts(ok, :)).^2, 2)));
+            catch
+                rms = inf;
+            end
+            fprintf('%s: offset (%d,%d) reversed %d -> reproj %.3f px\n', imgFile, ro, co, rev, rms);
+            if rms < best
+                best = rms;
+                bestIds = ids;
+            end
+        end
+    end
+end
+assert(isfinite(best), 'No alignment of the detected corners in %s', imgFile);
+imgPts = imgPts(ok, :);
+worldPts = fullPts(bestIds(ok), :);
 end
 
 
