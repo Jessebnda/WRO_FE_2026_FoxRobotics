@@ -17,6 +17,7 @@ outputDir = info.Name;
 % Parameters. Table and wheelbase from the twin (TWIN_REAL_1209 left table, params.py Chassis 113 mm).
 p.Lwb = 113;                                   % mm, wheelbase
 p.BL = 15;                                     % servo units, total backlash (measured 14-16)
+p.kBL = 500;                                   % 1/s, stiffness of the backlash gap (k*h = 0.5 for ode4 at 1 ms)
 p.tauS = 0.08;                                 % s, servo lag (measured 0.06-0.10)
 p.bpServo = [-90 -60 -35 -15 0 15 35 60 90];   % servo units from center
 p.tblWheel = [-53 -29.54 -17.94 -8.44 0 8.44 17.94 29.54 53];  % wheel degrees, symmetric
@@ -157,13 +158,20 @@ add_line(model, 'Arc tangent/1', 'Command deg/1');
 % Steering chain: command -> inverse table -> backlash -> lag -> measured table -> wheel.
 add_block('simulink/Lookup Tables/n-D Lookup Table', [model '/Wheel to servo'], 'NumberOfTableDimensions', '1', ...
     'BreakpointsForDimension1', 'tblWheel', 'Table', 'bpServo', 'ExtrapMethod', 'Clip', 'Position', [200 40 240 80]);
-add_block('simulink/Discontinuities/Backlash', [model '/Servo backlash'], 'Position', [140 40 180 80]);
-% Parameter name of the dead-band width is looked up, not hard-coded (differs by release).
-backlash = [model '/Servo backlash'];
-objectParams = fieldnames(get_param(backlash, 'ObjectParameters'));
-deadband = objectParams(contains(objectParams, {'dead', 'band'}, 'IgnoreCase', true));
-assert(~isempty(deadband), 'Backlash dead-band parameter not found: %s', strjoin(string(objectParams), ' '));
-set_param(backlash, deadband{1}, 'BL');
+% Backlash as a stiff integrator: y' = kBL * DeadZone(u - y), DeadZone = e - sat(e, +-BL/2).
+% Inside the gap the output holds; outside it follows the command with the gap offset.
+add_block('simulink/Math Operations/Sum', [model '/Gap error'], 'Inputs', '+-', 'Position', [100 300 120 330]);
+add_block('simulink/Discontinuities/Saturation', [model '/Gap clamp'], 'UpperLimit', 'BL/2', 'LowerLimit', '-BL/2', ...
+    'Position', [140 360 170 390]);
+add_block('simulink/Math Operations/Sum', [model '/Gap dead zone'], 'Inputs', '+-', 'Position', [200 300 220 330]);
+add_block('simulink/Math Operations/Gain', [model '/Gap stiffness'], 'Gain', 'kBL', 'Position', [240 300 280 330]);
+add_block('simulink/Continuous/Integrator', [model '/Servo backlash'], 'InitialCondition', '0', 'Position', [300 300 340 330]);
+add_line(model, 'Gap error/1', 'Gap clamp/1');
+add_line(model, 'Gap error/1', 'Gap dead zone/1');
+add_line(model, 'Gap clamp/1', 'Gap dead zone/2');
+add_line(model, 'Gap dead zone/1', 'Gap stiffness/1');
+add_line(model, 'Gap stiffness/1', 'Servo backlash/1');
+add_line(model, 'Servo backlash/1', 'Gap error/2');
 add_block('simulink/Continuous/Transfer Fcn', [model '/Servo lag'], 'Numerator', '1', 'Denominator', '[tauS 1]', ...
     'Position', [80 40 120 80]);
 add_block('simulink/Lookup Tables/n-D Lookup Table', [model '/Servo to wheel'], 'NumberOfTableDimensions', '1', ...
@@ -171,7 +179,7 @@ add_block('simulink/Lookup Tables/n-D Lookup Table', [model '/Servo to wheel'], 
 add_block('simulink/Math Operations/Gain', [model '/Wheel rad'], 'Gain', 'pi/180', 'Position', [20 140 60 170]);
 add_block('simulink/Math Operations/Trigonometric Function', [model '/Tan wheel'], 'Operator', 'tan', 'Position', [100 140 140 170]);
 add_line(model, 'Command deg/1', 'Wheel to servo/1');
-add_line(model, 'Wheel to servo/1', 'Servo backlash/1');
+add_line(model, 'Wheel to servo/1', 'Gap error/1');
 add_line(model, 'Servo backlash/1', 'Servo lag/1');
 add_line(model, 'Servo lag/1', 'Servo to wheel/1');
 add_line(model, 'Servo to wheel/1', 'Wheel rad/1');
