@@ -1,7 +1,7 @@
 # Control-loop studies: speed loop and steering loop (Simulink)
 
-Built by `run_control_studies.m` (MATLAB R2025b, Simulink only) in CI
-(`.github/workflows/mathworks-control.yml`). Real traces: `export_control_logs.py` -> `data/`.
+Built by `run_control_studies.m` (R2025b, Simulink only) in `mathworks-control.yml`;
+real traces from `export_control_logs.py` -> `data/`.
 
 ## A. Speed loop sample time (40 ms vs 8 ms)
 
@@ -24,9 +24,8 @@ RL lines were logged every 40 ms (864 of 873 intervals), which confirms the 40 m
 | Rise 10-90 %, median | 0.43 s | 0.172 s | 0.153 s |
 | Overshoot, median | 11.2 % | 20.3 % | 20.9 % |
 
-Plateau error (model minus real), median: +46 mm/s. Simulated 600->1000->1400->800 mm/s
-sequence, 40 vs 8 ms: rise 322/313, 412/400, 257/256 ms; overshoot 33.7/30.0, 20.9/21.0,
-23.5/20.6 %. The 5 % settling time is not reached in the 1 s window.
+Plateau error (model minus real): +46 mm/s. Sequence 600->1000->1400->800 mm/s, 40 vs 8 ms: rise 322/313, 412/400, 257/256 ms; overshoot 33.7/30.0, 20.9/21.0,
+23.5/20.6 %. 5 % settling is not reached in 1 s.
 
 **Insight.** 40 vs 8 ms changes the simulated rise by 0-12 ms and overshoot by 0-4 points.
 The 50 ms delay and 255 ms time constant dominate, so sample time is second order here.
@@ -45,7 +44,7 @@ first-order servo lag, measured servo-to-wheel table.
 - Wheelbase 113 mm (`twin/params.py`, `config.py`)
 - Backlash 15 servo units total (sweep also 0); servo lag tau 0.08 s (commit ca22b997: total 14-16, tau 0.06-0.10)
 - Table 0/8.44/17.94/29.54/53 deg at 0/15/35/60/90 units, mirrored (`TWIN_REAL_1209`)
-- Not modelled: left/right gain asymmetry (0.87-0.94), servo center (81 twin, 85 code)
+- Not modelled: gain asymmetry (0.87-0.94), servo center (81 twin, 85 code)
 
 **Sweep** (`lateral_sweep.csv`, `lateral_lookahead_map.png`), 50 mm offset, 8 s:
 - Zero backlash: every case converges (largest residual 0.28 mm, v 1300, L 150).
@@ -60,8 +59,7 @@ first-order servo lag, measured servo-to-wheel table.
 | Servo oscillation amplitude, median | 18 units | 12.0 units |
 | Oscillation frequency, median | 1.34 Hz | 0.38 Hz |
 
-Frequency is coarse (~1 s windows, about 0.5 Hz resolution). L is 200 for lap 1 and 400
-for laps 2-3, which maps to grid point 350.
+Frequency is coarse (~1 s windows). L = 200 lap 1, 400 laps 2-3 (-> grid 350).
 
 **Insight.** Here backlash, not look-ahead, sets the steady amplitude. At 1000 mm/s,
 lap-1 L=200 converges without backlash but limit-cycles at 19 mm with it, and shorter L
@@ -73,6 +71,4 @@ worse than lap 1, which the real laps do not show. This is an open question, not
 
 - Speed `pw` comes from ACK lines at ~9.4 Hz (zero-order held); the 40 ms RL stream has no
   PWM. The task said ACK at 25 Hz; the logs show otherwise.
-- Straight selection (steering within 20 units of run center for >=1 s at >=400 mm/s) is
-  a heuristic; gyro and heading were too noisy.
-- Reproduce: `python3 models/mathworks/export_control_logs.py <runs_1208>`, then the workflow.
+- Straight selection (steering within 20 units of run center, >=1 s, >=400 mm/s) is heuristic.
