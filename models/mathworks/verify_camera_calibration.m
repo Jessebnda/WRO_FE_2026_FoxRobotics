@@ -108,9 +108,6 @@ function p = poseFromHomography(Hf, K0)
 % Camera pose from floor-to-image homography Hf = K0 * [r1 r2 t] (column convention)
 M = K0 \ Hf;
 n = (norm(M(:,1)) + norm(M(:,2))) / 2;
-if M(3,3) < 0
-    n = -n;                      % floor origin must be in front of the camera
-end
 r1 = M(:,1) / n;
 r2 = M(:,2) / n;
 tv = M(:,3) / n;
@@ -118,6 +115,10 @@ Rc = [r1 r2 cross(r1, r2)];
 [U, ~, V] = svd(Rc);
 Rc = U * V';                     % closest rotation
 C = -Rc' * tv;                   % camera centre in floor frame
+if C(3) < 0                      % the camera must be above the floor: flip the scale sign
+    tv = -tv;
+    C = -C;
+end
 p.height = C(3);
 p.tilt = asind(-Rc(3,3));        % optical axis below horizontal
 p.roll = asind(Rc(1,3));         % camera x axis out of horizontal
@@ -165,8 +166,13 @@ best = inf;
 for ro = 0:size(idx, 1) - nr
     for co = 0:size(idx, 2) - nc
         win = idx(ro+1:ro+nr, co+1:co+nc);
-        ids0 = win.';
-        ids0 = ids0(:);                                   % row-major list of the window
+        for order = 1:2
+            if order == 1
+                ids0 = win.';
+            else
+                ids0 = win;                               % column-major list of the window
+            end
+            ids0 = ids0(:);
         for rev = [false true]
             ids = ids0;
             if rev
@@ -180,11 +186,12 @@ for ro = 0:size(idx, 1) - nr
             catch
                 rms = inf;
             end
-            fprintf('%s: offset (%d,%d) reversed %d -> reproj %.3f px\n', imgFile, ro, co, rev, rms);
+            fprintf('%s: offset (%d,%d) order %d reversed %d -> reproj %.3f px\n', imgFile, ro, co, order, rev, rms);
             if rms < best
                 best = rms;
                 bestIds = ids;
             end
+        end
         end
     end
 end
