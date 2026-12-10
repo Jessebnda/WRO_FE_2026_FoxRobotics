@@ -40,6 +40,7 @@ st = cell(1, numel(names));
 for k = 1:numel(names)
     st{k} = Stateflow.State(chart);
     st{k}.Name = names{k};
+    st{k}.LabelString = sprintf('%s\nentry: state_id = %d;', names{k}, k);
     st{k}.Position = [60 + 230 * mod(k - 1, 3), 80 + 150 * floor((k - 1) / 3), 170, 70];
 end
 
