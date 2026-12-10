@@ -157,8 +157,12 @@ add_line(model, 'Arc tangent/1', 'Command deg/1');
 % Steering chain: command -> inverse table -> backlash -> lag -> measured table -> wheel.
 add_block('simulink/Lookup Tables/n-D Lookup Table', [model '/Wheel to servo'], 'NumberOfTableDimensions', '1', ...
     'BreakpointsForDimension1', 'tblWheel', 'Table', 'bpServo', 'ExtrapMethod', 'Clip', 'Position', [200 40 240 80]);
-add_block('simulink/Discontinuities/Backlash', [model '/Servo backlash'], 'DeadBandWidth', 'BL', ...
-    'InitialOutput', '0', 'Position', [140 40 180 80]);
+add_block('simulink/Discontinuities/Backlash', [model '/Servo backlash'], 'Position', [140 40 180 80]);
+% Parameter name of the dead-band width is looked up, not hard-coded (differs by release).
+backlash = [model '/Servo backlash'];
+dialog = fieldnames(get_param(backlash, 'DialogParameters'));
+deadband = dialog(contains(dialog, 'Dead', 'IgnoreCase', true));
+set_param(backlash, deadband{1}, 'BL');
 add_block('simulink/Continuous/Transfer Fcn', [model '/Servo lag'], 'Numerator', '1', 'Denominator', '[tauS 1]', ...
     'Position', [80 40 120 80]);
 add_block('simulink/Lookup Tables/n-D Lookup Table', [model '/Servo to wheel'], 'NumberOfTableDimensions', '1', ...

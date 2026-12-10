@@ -60,12 +60,17 @@ for k = 1:numel(segs)
     tb = data.target_before_mm_s(first);
     delta = data.target_after_mm_s(first) - tb;
     pre = t >= -0.12 & t <= 0;
-    if nnz(pre) < 2 || abs(delta) < 200
+    settled = t >= 0.9 & t <= 1.2;
+    if nnz(pre) < 2 || nnz(settled) < 4 || abs(delta) < 200
         continue
     end
     vPre = mean(v(pre));
+    vFin = mean(v(settled));       % real plateau after the step (the inferred target is biased by battery)
+    if abs(vFin - vPre) < 200
+        continue
+    end
     post = t >= 0;
-    onReal = first_crossing(t(post), v(post), vPre, 0.1 * abs(delta), sign(delta));
+    onReal = first_crossing(t(post), v(post), vPre, 0.1 * abs(vFin - vPre), sign(vFin - vPre));
     if isnan(onReal)
         continue
     end
@@ -75,14 +80,17 @@ for k = 1:numel(segs)
     sim40 = run_speed_sim(model, s);
     s.Ts = 0.008;
     sim8 = run_speed_sim(model, s);
-    rec = struct('seg', segs(k), 'run', data.run(first), 'delta_mm_s', delta, 'v_pre_mm_s', vPre);
-    [rec.rms40_mm_s, realNorm(k, :), sim40Norm(k, :), rec.rise_real_s, o40, rec.rise40_s] = ...
-        compare_one(t, v, vPre, delta, onReal, sim40, tauGrid, tauFine);
+    rec = struct('seg', segs(k), 'run', data.run(first), 'target_before_mm_s', tb, ...
+        'target_after_mm_s', tb + delta, 'v_pre_mm_s', vPre, 'v_final_real_mm_s', vFin);
+    [rec.rms40_mm_s, realNorm(k, :), sim40Norm(k, :), rec.rise_real_s, o40, rec.rise40_s, rec.nrms40] = ...
+        compare_one(t, v, vPre, vFin, onReal, sim40, tauGrid, tauFine);
     rec.overshoot_real_pct = o40.real;
     rec.overshoot40_pct = o40.sim;
-    [rec.rms8_mm_s, ~, sim8Norm(k, :), ~, o8, rec.rise8_s] = ...
-        compare_one(t, v, vPre, delta, onReal, sim8, tauGrid, tauFine);
+    rec.v_final_sim40_mm_s = o40.final;
+    [rec.rms8_mm_s, ~, sim8Norm(k, :), ~, o8, rec.rise8_s, rec.nrms8] = ...
+        compare_one(t, v, vPre, vFin, onReal, sim8, tauGrid, tauFine);
     rec.overshoot8_pct = o8.sim;
+    rec.v_final_sim8_mm_s = o8.final;
     recs{end + 1} = struct2table(rec); %#ok<AGROW>
 end
 rows = vertcat(recs{:});
@@ -92,6 +100,9 @@ writetable(rows, fullfile(outputDir, 'speed_loop_validation.csv'));
 summary = [metric_row('validation_40ms', 'segments', height(rows), '');
     metric_row('validation_40ms', 'rms_error_median', median(rows.rms40_mm_s), 'mm/s');
     metric_row('validation_8ms', 'rms_error_median', median(rows.rms8_mm_s), 'mm/s');
+    metric_row('validation_40ms', 'normalized_rms_median', median(rows.nrms40), '');
+    metric_row('validation_8ms', 'normalized_rms_median', median(rows.nrms8), '');
+    metric_row('validation_40ms', 'final_speed_error_median', median(rows.v_final_sim40_mm_s - rows.v_final_real_mm_s), 'mm/s');
     metric_row('validation_40ms', 'rise_real_median', median(rows.rise_real_s), 's');
     metric_row('validation_40ms', 'rise_sim_median', median(rows.rise40_s), 's');
     metric_row('validation_8ms', 'rise_sim_median', median(rows.rise8_s), 's');
@@ -155,19 +166,26 @@ else
 end
 end
 
-function [rms, realN, simN, riseReal, os, riseSim] = compare_one(t, v, vPre, delta, onReal, sim, tauGrid, tauFine)
-% Align real and simulated steps on their onsets, then compare normalized responses.
-onSim = first_crossing(sim.t, sim.v, vPre, 0.1 * abs(delta), sign(delta));
+function [rms, realN, simN, riseReal, os, riseSim, nrms] = compare_one(t, v, vPre, vFin, onReal, sim, tauGrid, tauFine)
+% Align real and simulated steps on their onsets. Absolute RMS uses the raw speeds;
+% the normalized curves divide by each curve's own plateau, so target bias cancels out.
+dReal = vFin - vPre;
+simFinal = mean(sim.v(sim.t >= 0.9 & sim.t <= 1.2));
+dSim = simFinal - vPre;
+onSim = first_crossing(sim.t, sim.v, vPre, 0.1 * abs(dSim), sign(dSim));
 realY = interp1(t, v, tauGrid + onReal, 'linear', NaN);
 simY = interp1(sim.t, sim.v, tauGrid + onSim, 'linear', NaN);
-realN = (realY - vPre) / delta;
-simN = (simY - vPre) / delta;
 ok = isfinite(realY) & isfinite(simY);
 rms = sqrt(mean((realY(ok) - simY(ok)).^2));
-simFine = (interp1(sim.t, sim.v, tauFine + onSim, 'linear', NaN) - vPre) / delta;
-riseReal = rise_time(tauGrid, realN);
+realN = (realY - vPre) / dReal;
+simN = (simY - vPre) / dSim;
+okN = isfinite(realN) & isfinite(simN);
+nrms = sqrt(mean((realN(okN) - simN(okN)).^2));
+simFine = (interp1(sim.t, sim.v, tauFine + onSim, 'linear', NaN) - vPre) / dSim;
+riseReal = rise_time(tauGrid, (interp1(t, v, tauGrid + onReal, 'linear', NaN) - vPre) / dReal);
 riseSim = rise_time(tauFine, simFine);
-os = struct('real', 100 * max(max(realN) - 1, 0), 'sim', 100 * max(max(simFine) - 1, 0));
+os = struct('real', 100 * max(max(realN(isfinite(realN))) - 1, 0), ...
+    'sim', 100 * max(max(simFine(isfinite(simFine))) - 1, 0), 'final', simFinal);
 end
 
 function r = rise_time(tau, yn)
