@@ -127,6 +127,7 @@ function r = analyzeBoard(imgFile, intr, G, squareMM)
 % Board pose from the photo (MATLAB extrinsics) and BEV fit of the detected corners
 I = imread(imgFile);
 [imgPts, boardSize] = detectCheckerboardPoints(I);   % 1-based pixel centres
+fprintf('%s: imgPts %dx%d, finite %d, boardSize [%s]\n', imgFile, size(imgPts, 1), size(imgPts, 2), all(isfinite(imgPts(:))), num2str(boardSize));
 assert(~isempty(imgPts), 'No checkerboard found in %s', imgFile);
 worldPts = generateCheckerboardPoints(boardSize, squareMM);   % Nx2 mm on the board plane
 assert(size(imgPts, 1) == size(worldPts, 1), 'Corner count mismatch in %s', imgFile);
