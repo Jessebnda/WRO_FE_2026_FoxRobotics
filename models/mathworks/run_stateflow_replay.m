@@ -91,8 +91,7 @@ end
 
 simIn = Simulink.SimulationInput(model);
 simIn = simIn.setModelParameter('StopTime', sprintf('%.6f', t(end)), ...
-    'SaveOutput', 'on', 'SaveFormat', 'Array', 'SaveTime', 'on', ...
-    'LoadExternalInput', 'on');
+    'SaveOutput', 'on', 'SaveFormat', 'Array', 'SaveTime', 'on');
 simIn = simIn.setExternalInput([tS uS]);
 simOut = sim(simIn);
 pred = interp1(simOut.tout, double(simOut.yout), t, 'next');
