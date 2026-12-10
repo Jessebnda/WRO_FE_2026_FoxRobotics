@@ -44,6 +44,7 @@ from .wro_field import (
     _barrier_corners,
     _heading,
     section_to_world,
+    stall_start_xy,
 )
 from . import config as C
 
@@ -86,6 +87,7 @@ class RouteParams:
     w_visible: float = 60.0
     view_min_mm: float = 250.0
     view_max_mm: float = 550.0
+    park_entry_view_mm: float = 0.0
     view_half_deg: float = 40.0
     step_mm: float = 10.0           # muestreo de la ruta final
     corner_exit_clear_mm: float = 0.0  # reserva blanda ante señales al salir de curva
@@ -123,6 +125,16 @@ def _sec(name: str, direction: str) -> _Sec:
     n_in = r if direction == "CW" else -r                # CW: la isla queda a la derecha
     c = np.array(_CENTERS[name])
     return _Sec(name, f, n_in, c - f * OUTER_HALF_MM)
+
+
+def _view_reach(prm, section, seat_xy, parking, direction, park_w):
+    """Amplía la búsqueda solo hacia asientos ocultos detrás del cajón fijo."""
+    if section == parking and park_w is not None and prm.park_entry_view_mm > prm.view_max_mm:
+        start = stall_start_xy(parking, direction, park_w)
+        park_sec = _sec(parking, direction)
+        if (np.subtract(seat_xy, start) @ park_sec.f) <= 0.0:
+            return prm.park_entry_view_mm
+    return prm.view_max_mm
 
 
 def _stations(secs: list[_Sec], n: int):
@@ -545,7 +557,8 @@ def _plan(direction: str, seats: dict, parking: str | None = None,
                 # Premio por estación desde la que la cámara lo vería (zona de
                 # detección medida ~98 %): la ruta pasa mirándolo y se resuelve.
                 cam = float(getattr(C, "CAMERA_FWD_MM", 140.0))
-                vk = (gridkey, float(ux), float(uy), cam, prm.view_min_mm, prm.view_max_mm, prm.view_half_deg)
+                view_max = _view_reach(prm, sname, (ux, uy), parking, direction, park_w)
+                vk = (gridkey, float(ux), float(uy), cam, prm.view_min_mm, view_max, prm.view_half_deg)
                 if vk not in _VIS_CACHE:
                     kv = np.flatnonzero(np.hypot(O[:, 0] - ux, O[:, 1] - uy) < 1500.0)
                     s, c = shd[kv], chd[kv]
@@ -555,7 +568,7 @@ def _plan(direction: str, seats: dict, parking: str | None = None,
                     fwd = dxs * s + dys * c
                     latv = dxs * c - dys * s
                     dist = np.hypot(fwd, latv)
-                    vis = (fwd > 0) & (dist >= prm.view_min_mm) & (dist <= prm.view_max_mm) & (
+                    vis = (fwd > 0) & (dist >= prm.view_min_mm) & (dist <= view_max) & (
                         np.abs(latv) <= fwd * math.tan(math.radians(prm.view_half_deg)))
                     nz = np.nonzero(vis)
                     _VIS_CACHE[vk] = np.ravel_multi_index((kv[nz[0]],) + nz[1:], bonus.shape)

@@ -178,6 +178,7 @@ def _route_params():
         # E/T1 hasta 560 mm saliendo de la esquina; con 1000 mm (el alcance de SURPRISE_SPECIAL_MAX) desde ~810 mm.
         view_min_mm=float(getattr(C, "ROUTE_DP_VIEW_MIN_MM", 250.0)),
         view_max_mm=float(getattr(C, "ROUTE_DP_VIEW_MAX_MM", 550.0)),
+        park_entry_view_mm=float(C.ROUTE_DP_PARK_ENTRY_VIEW_MM),
         view_half_deg=float(getattr(C, "ROUTE_DP_VIEW_HALF_DEG", 40.0)),
         w_unknown_near=float(getattr(C, "ROUTE_W_UNKNOWN_NEAR", 1.5)),
         w_l1_island=float(getattr(C, "ROUTE_L1_W_ISLAND", 20.0)),

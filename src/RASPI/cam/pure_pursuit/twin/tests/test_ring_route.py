@@ -38,6 +38,15 @@ def test_margen_blando_solo_con_mapa_completo():
     assert _prm_for([("N", "T1")]).soft_clear_mm == 140.0
 
 
+@pytest.mark.parametrize("direction, park_w, rear, front", [("CCW", 1000, "T1", "T2"), ("CW", 1696, "T2", "T1")])
+def test_vista_anticipada_solo_detras_del_cajon(direction, park_w, rear, front):
+    prm = RR.RouteParams(park_entry_view_mm=1200.0)
+    assert RR._view_reach(prm, "W", section_to_world("W", *SEATS[rear]), "W", direction, park_w) == 1200.0
+    assert RR._view_reach(prm, "W", section_to_world("W", *SEATS[front]), "W", direction, park_w) == prm.view_max_mm
+    assert RR._view_reach(prm, "W", section_to_world("W", *SEATS[rear]), "W", direction, None) == prm.view_max_mm
+    assert RR._view_reach(prm, "N", section_to_world("N", *SEATS[rear]), "W", direction, park_w) == prm.view_max_mm
+
+
 @pytest.mark.parametrize("seed", [1, 2, 9, 14, 3170839])
 def test_plan_valida(seed):
     """Ruta factible, con holgura de la huella, radio y lado de paso correctos."""
