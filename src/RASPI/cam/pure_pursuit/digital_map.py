@@ -595,6 +595,9 @@ class DigitalMap:
             if (weak and sec != self.section and self._yaw_step <= 3.0
                     and ray <= float(getattr(C, "DIGITAL_MAP_WEAK_NEAR_MM", 0.0))):
                 weak = False
+            weak_max = C.DIGITAL_MAP_WEAK_MAX_MM
+            if weak and weak_max is not None and ray > weak_max and dist > C.DIGITAL_MAP_CONFIRM_DIST_MM:
+                continue
             # Fila observada (coordenada lateral de la recta) antes de pegarla a un asiento:
             # route_mode la usa para saber qué filas de la columna son posibles (señal medio vista).
             obs = self._row_obs.setdefault((sec, _COL[sid], color), [])

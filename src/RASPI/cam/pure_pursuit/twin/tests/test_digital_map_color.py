@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from pure_pursuit import digital_map as dm
+from pure_pursuit import digital_map as dm, route_mode
 
 
 def _observe(world, color, true_pose, heading):
@@ -209,3 +209,50 @@ def test_row_unsure_until_close_readings(monkeypatch):
     for _ in range(25):
         m._vote([near])
     assert m.row_candidates("E", "T2", "Red", 150.0) == ["T2"]
+
+
+@pytest.fixture
+def mapa_ccw(monkeypatch):
+    import json
+    from pathlib import Path
+
+    cfg = json.loads(Path(dm.__file__).with_name("carrera.json").read_text())
+    for key, value in cfg.items():
+        if key.startswith("DIGITAL_MAP_") and hasattr(dm.C, key):
+            monkeypatch.setattr(dm.C, key, value)
+    monkeypatch.setattr(dm.C, "DIGITAL_MAP_DIRECTION", "CCW")
+    monkeypatch.setattr(dm.C, "DIGITAL_MAP_PARKING", "W")
+    mapping = dm.DigitalMap()
+    mapping.in_stall, mapping._deferred = False, None
+    return mapping
+
+
+def _replay_red(mapping, samples):
+    for pose, heading, world in samples:
+        mapping.pose_xy, mapping._view_heading = pose, heading
+        mapping._vote([_observe(world, "Red", pose, heading)])
+
+
+@pytest.mark.parametrize("limit, expected", [(None, {("N", "T2"), ("N", "T4")}), (1400, set())])
+def test_1110_weak_cross_votes_do_not_create_a_t_obstacle(monkeypatch, mapa_ccw, limit, expected):
+    monkeypatch.setattr(dm.C, "DIGITAL_MAP_WEAK_MAX_MM", limit)
+    mapa_ccw.section, mapa_ccw._tc = "E", 2
+    _replay_red(mapa_ccw, [((1159, 613), 322, (-365, 1346)), ((1144, 634), 316, (-389, 1292))])
+    count = mapa_ccw._votes.get(("N", "T4"), {}).get("Red", 0)
+    provisional = {("N", "T4"): "Red"} if count >= dm.C.ROUTE_PROVISIONAL_VOTES else {}
+    _, planned = route_mode.RouteMode()._half_seen(mapa_ccw, {}, set(), provisional, set())
+    assert planned == expected
+    _replay_red(mapa_ccw, [((1094, 681), 296, (-2, 1155)), ((1064, 696), 291, (0, 1110)),
+                           ((1044, 704), 289, (-27, 1105))])
+    assert mapa_ccw.confirmed == {("N", "X2"): "Red"}
+
+
+def test_1101_real_t_survives_range_gate(monkeypatch, mapa_ccw):
+    monkeypatch.setattr(dm.C, "DIGITAL_MAP_WEAK_MAX_MM", 1400)
+    mapa_ccw.section, mapa_ccw._tc = "S", 1
+    _replay_red(mapa_ccw, [((-517, -1260), 98, (860, -586)), ((-487, -1265), 95, (895, -531)),
+                           ((-204, -1258), 80, (905, -475))])
+    assert mapa_ccw._votes[("E", "T1")]["Red"] == 3
+    assert not mapa_ccw.confirmed
+    _replay_red(mapa_ccw, [((692, -1184), 55, (966, -575))])
+    assert mapa_ccw.confirmed == {("E", "T1"): "Red"}
