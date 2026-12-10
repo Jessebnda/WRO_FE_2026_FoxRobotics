@@ -1288,6 +1288,12 @@ class RouteMode:
                 k0 = RR.station_of(self.route, pose[0], pose[1])
                 nst = len(self.route.d_stations)
                 nl = int(getattr(C, "ROUTE_LOCK_STATIONS", 7))
+                return_lock_mm = float(C.ROUTE_PARK_RETURN_LOCK_MM)
+                if return_lock_mm > 0.0 and self.fixed and 3 <= (tcf or 0) < 4 and old is not None:
+                    entry = (dm.parking, "T1" if dm.direction == "CCW" else "T2")
+                    if entry in plan_unknown or entry in old[5] or (
+                            entry in plan_seats and entry not in dict(old[4])):
+                        nl = max(nl, 1 + math.ceil(return_lock_mm * nst / self.route.length_mm))
                 lead = getattr(C, "ROUTE_LOCK_LEAD_S", None)
                 if lead is not None:
                     # El plan se adopta ~lead s despues: el prefijo fijo empieza donde estara el carro, no donde esta.

@@ -1425,6 +1425,7 @@ ROUTE_L1_W_ISLAND = 20.0
 ROUTE_DP_VIEW_MIN_MM = 250.0    # vista que premia la DP para asientos sin ver (vuelta 1)
 ROUTE_DP_VIEW_MAX_MM = 550.0    # orillas542: 1000 (alcance de SURPRISE_SPECIAL_MAX) muestra el verde 50 de E/T1 desde ~810 mm
 ROUTE_DP_PARK_ENTRY_VIEW_MM = 0.0
+ROUTE_PARK_RETURN_LOCK_MM = 0.0
 ROUTE_DP_VIEW_HALF_DEG = 40.0
 ROUTE_STOP_MM = 750.0
 ROUTE_SLOWDOWN_MM = 1300.0
