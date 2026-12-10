@@ -39,12 +39,14 @@ sweep.y_amp_mm = zeros(height(sweep), 1);
 sweep.y_freq_hz = zeros(height(sweep), 1);
 sweep.servo_amp_units = zeros(height(sweep), 1);
 sweep.servo_freq_hz = zeros(height(sweep), 1);
+sweep.y_final_mm = zeros(height(sweep), 1);
 for k = 1:height(sweep)
     run = simulate_lateral(model, sweep.v_mm_s(k), sweep.L_mm(k), sweep.backlash_units(k), p);
     [sweep.y_amp_mm(k), sweep.y_freq_hz(k)] = oscillation(run.t, run.y, p.winStart);
+    sweep.y_final_mm(k) = mean(run.y(run.t >= p.winStart));  % a stall inside the gap keeps the offset
     [sweep.servo_amp_units(k), sweep.servo_freq_hz(k)] = oscillation(run.t, run.cmd, p.winStart);
 end
-sweep.stable = sweep.y_amp_mm < 1 & sweep.backlash_units == p.BL;
+sweep.stable = sweep.y_amp_mm < 1 & abs(sweep.y_final_mm) < 2;   % converged: no oscillation, no residual offset
 writetable(sweep, fullfile(outputDir, 'lateral_sweep.csv'));
 
 % Real straights: measured servo oscillation at the logged speed and lap.
@@ -85,6 +87,7 @@ disp(summary);
 % Heatmap of the measured-backlash sweep, with the L = 0.64 s x v line and the current settings.
 withBL = sweep(sweep.backlash_units == p.BL, :);
 amp = reshape(withBL.y_amp_mm, numel(vList), numel(LList));  % v varies fastest: rows = speed, columns = L
+stalled = reshape(withBL.y_amp_mm < 1 & abs(withBL.y_final_mm) >= 2, numel(vList), numel(LList));
 fig = figure('Visible', 'off', 'Color', 'white', 'Position', [100 100 760 520]);
 figCleanup = onCleanup(@() close(fig)); %#ok<NASGU>
 ax = axes(fig);
@@ -92,6 +95,8 @@ imagesc(ax, LList, vList, amp);
 set(ax, 'YDir', 'normal');
 hold(ax, 'on');
 plot(ax, 0.64 * vList, vList, 'w--', 'LineWidth', 2, 'DisplayName', 'L = 0.64 s x v');
+[sv, sL] = find(stalled);
+plot(ax, LList(sL), vList(sv), 'rx', 'MarkerSize', 12, 'LineWidth', 2, 'DisplayName', 'stall: offset kept in the gap');
 plot(ax, 200, 1000, 'wo', 'MarkerFaceColor', 'w', 'DisplayName', 'lap 1: L 200 at 1000 mm/s');
 plot(ax, [340 450], [1000 1000], 'w-', 'LineWidth', 3, 'DisplayName', 'laps 2-3: L 340-450');
 xlabel(ax, 'Look-ahead L (mm)'); ylabel(ax, 'Speed v (mm/s)');
