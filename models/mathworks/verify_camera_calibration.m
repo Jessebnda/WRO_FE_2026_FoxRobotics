@@ -104,7 +104,7 @@ assert(abs(p2.scalePct) < 5, 'BEV scale error %+.2f %%, limit 5 %%', p2.scalePct
 end
 
 
-function p = poseFromHomography(G, K0)
+function p = poseFromHomography(Hf, K0)
 % Camera pose from floor-to-image homography Hf = K0 * [r1 r2 t] (column convention)
 M = K0 \ Hf;
 n = (norm(M(:,1)) + norm(M(:,2))) / 2;
