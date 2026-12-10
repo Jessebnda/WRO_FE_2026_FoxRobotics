@@ -126,9 +126,7 @@ end
 function r = analyzeBoard(imgFile, intr, G, squareMM)
 % Board pose from the photo (MATLAB extrinsics) and BEV fit of the detected corners
 I = imread(imgFile);
-[imgPts, boardSize] = detectCheckerboardPoints(I);   % 1-based pixel centres
-fprintf('%s: imgPts %dx%d, finite %d, boardSize [%s]\n', imgFile, size(imgPts, 1), size(imgPts, 2), all(isfinite(imgPts(:))), num2str(boardSize));
-assert(~isempty(imgPts), 'No checkerboard found in %s', imgFile);
+[imgPts, boardSize] = detectBoard(I, imgFile);   % 1-based pixel centres
 worldPts = generateCheckerboardPoints(boardSize, squareMM);   % Nx2 mm on the board plane
 assert(size(imgPts, 1) == size(worldPts, 1), 'Corner count mismatch in %s', imgFile);
 
@@ -149,6 +147,23 @@ r.fitted = r.s * worldPts * r.Rm + r.tv;
 r.scalePct = (r.s - 1) * 100;
 r.residMM = sqrt(mean(sum((r.fitted - floorDet).^2, 2)));
 r.floorDet = floorDet;
+end
+
+
+function [imgPts, boardSize] = detectBoard(I, imgFile)
+% Full 10x7-square board. Tape over the board edges can break the default
+% detector, so try looser settings and keep the first complete detection.
+opts = {{}, {'PartialDetections', false}, {'HighDistortion', true}, ...
+    {'PartialDetections', false, 'HighDistortion', true}};
+for k = 1:numel(opts)
+    [imgPts, boardSize] = detectCheckerboardPoints(I, opts{k}{:});
+    fprintf('%s: option %d -> %d points, boardSize [%s], finite %d\n', ...
+        imgFile, k, size(imgPts, 1), num2str(boardSize), all(isfinite(imgPts(:))));
+    if isequal(boardSize, [7 10]) && size(imgPts, 1) == 54 && all(isfinite(imgPts(:)))
+        return;
+    end
+end
+error('Full 10x7-square board not detected in %s', imgFile);
 end
 
 
