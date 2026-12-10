@@ -1,0 +1,4 @@
+image,height_mm,tilt_deg,roll_deg,n_corners,median_nn_mm,scale_err_pct,n_cerca,median_cerca_mm,n_lejos,median_lejos_mm
+H_homography,75.0565308868987,25.4708491987192,0.454975414357608,NaN,NaN,NaN,NaN,NaN,NaN,NaN
+piso2,NaN,NaN,NaN,45,23.147495462969,0.64128462160431,45,23.147495462969,0,NaN
+piso1,NaN,NaN,NaN,42,26.0013991579315,13.0495615562239,42,26.0013991579315,0,NaN
