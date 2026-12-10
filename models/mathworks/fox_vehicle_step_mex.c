@@ -26,8 +26,15 @@ void mexFunction(int nlhs, mxArray *plhs[], int nrhs, const mxArray *prhs[])
     double right = parameters[33], left = parameters[34];
     if (!isfinite(right) || !isfinite(left) || right < 0 || left < 0
         || floor(right) != right || floor(left) != left
-        || 35.0 + 2.0 * (right + left) != (double)length) {
+        || 35.0 + 2.0 * (right + left) + 11.0 > (double)length) {
         mexErrMsgIdAndTxt("FoxTwin:SteeringTables", "Invalid steering table dimensions.");
+    }
+    /* After the steering tables comes the motor-load block: 7 scalars, a PWM table of n points, 4 scalars. */
+    size_t load = 35 + 2 * (size_t)(right + left);
+    double points = parameters[load + 6];
+    if (!isfinite(points) || points < 0 || floor(points) != points
+        || (double)load + 11.0 + 2.0 * points != (double)length) {
+        mexErrMsgIdAndTxt("FoxTwin:MotorLoad", "Invalid motor-load table dimensions.");
     }
     const double *command = mxGetPr(prhs[1]);
     if (!(command[0] > 0 && command[0] <= 0.001)
